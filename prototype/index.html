@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EkisCartoon — Visual Prototype</title>
+  <link rel="stylesheet" href="css/prototype.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <polygon points="20,3 24.7,14.3 37,15.3 27.8,24 30.4,36 20,29.7 9.6,36 12.2,24 3,15.3 15.3,14.3"
+                 fill="#ff7a4d" stroke="#2b1b3d" stroke-width="2.4" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-text">
+        <h1>EkisCartoon <span class="brand-sub">Visual Prototype</span></h1>
+        <p>AI-Assisted 2D Cartoon Storytelling Engine · Prototype v0.1 · 1920×1080 · 30 FPS</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="characters" role="tab">1 · Character Sheet</button>
+      <button class="tab" data-tab="environment" role="tab">2 · Environment</button>
+      <button class="tab" data-tab="scene" role="tab">3 · Animated Scene (15s)</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============================ CHARACTERS ============================ -->
+    <section id="tab-characters" class="tab-panel active">
+      <div class="panel-intro">
+        <h2>Character Reference Library</h2>
+        <p>
+          Permanent reference sheets for the two original cast members. Every scene in the engine
+          reuses this exact geometry — head shape, facial proportions, eye design, body proportions,
+          clothing, palette and accessories are <strong>locked</strong> and never redesigned between scenes.
+        </p>
+      </div>
+
+      <div class="sheet-block">
+        <h3 class="sheet-title">Turnaround — Mira <span class="badge badge-hero">Protagonist</span></h3>
+        <div id="turnaround" class="card-row"></div>
+      </div>
+
+      <div class="sheet-block">
+        <h3 class="sheet-title">Facial Expressions — Mira <span class="muted">5 / 12 required for full production</span></h3>
+        <div id="expressions" class="card-row"></div>
+      </div>
+
+      <div class="sheet-block">
+        <h3 class="sheet-title">Body Poses — Mira <span class="muted">pose-based animation library</span></h3>
+        <div id="poses" class="card-row"></div>
+      </div>
+
+      <div class="sheet-block">
+          <h3 class="sheet-title">Screen-Face Expressions — Bolt <span class="badge badge-support">Supporting</span></h3>
+        <div id="bolt-sheet" class="card-row"></div>
+      </div>
+
+      <div class="sheet-block two-col">
+        <div>
+          <h3 class="sheet-title">Locked Palette</h3>
+          <div id="palette" class="palette"></div>
+        </div>
+        <div>
+          <h3 class="sheet-title">Consistency Locks</h3>
+          <ul class="lock-list">
+            <li>Head shape &amp; facial proportions (front, ¾, side)</li>
+            <li>Eye design — emerald iris with dual catch-lights</li>
+            <li>Body proportions — chibi, head ≈ 45 % of height</li>
+            <li>Clothing — teal jacket, white tee, navy shorts, red sneakers</li>
+            <li>Colour palette — swatches above, stored in <code>characters/*.js</code></li>
+            <li>Signature accessory — gold star hair-clip (Mira) / antenna LED (Bolt)</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ ENVIRONMENT =========================== -->
+    <section id="tab-environment" class="tab-panel">
+      <div class="panel-intro">
+        <h2>Reusable Environment — Bedroom (Golden Hour)</h2>
+        <p>
+          A fully illustrated stage split into parallax layers. Toggle layers to inspect the build,
+          or drag the camera to feel the depth separation the engine uses during camera moves.
+        </p>
+      </div>
+
+      <div class="env-layout">
+        <div class="stage-frame env-stage" id="env-stage"></div>
+        <aside class="env-controls">
+          <h3>Parallax Layers</h3>
+          <div id="env-layers" class="layer-list"></div>
+          <h3>Camera Pan</h3>
+          <input type="range" id="env-pan" min="-60" max="150" value="0" step="1" />
+          <div class="hint">Depth values: sky 0.15 · wall/decor 0.45 · furniture 0.80 · floor &amp; cast 0.90 · foreground 1.30</div>
+          <button class="btn ghost" id="env-reset">Reset camera</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================== SCENE ============================== -->
+    <section id="tab-scene" class="tab-panel">
+      <div class="panel-intro">
+        <h2>Scene 15s — “Morning Greeting”</h2>
+        <p>
+          One continuous take: <strong>PAN → PUSH-IN → PULL-OUT</strong>, with three animated actions
+          (walk cycle, wave, jump) and Bolt’s spin entrance. 450 frames at 30 FPS.
+        </p>
+      </div>
+
+      <div class="scene-layout">
+        <div class="scene-main">
+          <div class="stage-frame scene-stage" id="scene-stage">
+            <div class="hud" id="hud">
+              <div class="hud-tl"><span class="hud-shot" id="hud-shot">A · Establishing Pan</span></div>
+              <div class="hud-tr"><span id="hud-camera">PAN — left to right</span><span class="hud-zoom" id="hud-zoom">zoom 1.14×</span></div>
+              <div class="hud-br"><span id="hud-frame">frame 000 / 450</span></div>
+            </div>
+          </div>
+
+          <div class="transport">
+            <button class="btn icon" id="btn-restart" title="Restart (R)">⏮</button>
+            <button class="btn icon" id="btn-back" title="Frame back (←)"> ◀︎ </button>
+            <button class="btn primary" id="btn-play" title="Play / Pause (Space)">▶ Play</button>
+            <button class="btn icon" id="btn-fwd" title="Frame forward (→)"> ▶︎ </button>
+            <div class="timecode" id="timecode">00:00.00 <span class="muted">/ 00:15.00</span></div>
+            <label class="loop-toggle"><input type="checkbox" id="chk-loop" checked /> loop</label>
+            <button class="btn ghost" id="btn-hud" title="Toggle debug overlay">HUD</button>
+          </div>
+
+          <div class="scrubber-wrap">
+            <input type="range" id="scrubber" min="0" max="15" value="0" step="0.001" />
+            <div id="shot-markers" class="shot-markers"></div>
+          </div>
+        </div>
+
+        <aside class="scene-side">
+          <div class="side-card">
+            <h3>Shot List <span class="muted">storyboard</span></h3>
+            <div id="shot-list" class="shot-list"></div>
+          </div>
+          <div class="side-card">
+            <h3>Export</h3>
+            <div class="export-row">
+              <button class="btn ghost" id="btn-png">Save frame PNG</button>
+              <button class="btn accent" id="btn-record">Record WebM (15s)</button>
+            </div>
+            <p class="hint" id="export-hint">PNG captures the current frame at full 1920×1080. WebM records the whole scene in real time.</p>
+          </div>
+          <div class="side-card">
+            <h3>System Checklist</h3>
+            <ul class="check-list">
+              <li>✓ 1 original protagonist (Mira)</li>
+              <li>✓ 1 supporting character (Bolt)</li>
+              <li>✓ 1 fully illustrated environment</li>
+              <li>✓ 5 facial expressions</li>
+              <li>✓ 5 body poses</li>
+              <li>✓ 3 animated actions (walk · wave · jump)</li>
+              <li>✓ 3 camera moves (pan · push-in · pull-out)</li>
+              <li>✓ 1 × 15-second animated scene</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    EkisCartoon visual prototype — original characters &amp; environments, built as a reusable
+    code-driven production system. Review before scaling to the full engine.
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

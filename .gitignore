@@ -1,0 +1,10 @@
+# dependencies
+node_modules/
+
+# generated review artifacts (frames, sheets, recordings)
+prototype/out/
+*.webm
+
+# editor / os
+.DS_Store
+*.swp
