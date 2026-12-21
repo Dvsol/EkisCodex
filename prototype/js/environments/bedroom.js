@@ -272,6 +272,10 @@ function furnitureMarkup() {
         <rect x="1652" y="528" width="142" height="110" rx="6" fill="#8a5a44" stroke="${OUT}" stroke-width="3"/>
         <rect x="1652" y="656" width="142" height="120" rx="6" fill="#8a5a44" stroke="${OUT}" stroke-width="3"/>
         <circle cx="1666" cy="654" r="8" fill="#ffd166" stroke="${OUT}" stroke-width="3.5"/>
+        <g data-handle>
+          <line x1="1666" y1="654" x2="1694" y2="654" stroke="#ffd166" stroke-width="7" stroke-linecap="round"/>
+          <line x1="1666" y1="654" x2="1694" y2="654" stroke="${OUT}" stroke-width="2.5" stroke-linecap="round" opacity="0.35"/>
+        </g>
       </g>
       <rect x="1408" y="468" width="444" height="20" rx="8" fill="#7a4a36" stroke="${OUT}" stroke-width="4"/>
     </g>

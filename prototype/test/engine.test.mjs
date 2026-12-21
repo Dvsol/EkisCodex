@@ -10,6 +10,14 @@ import { buildScene, SHOTS, DURATION, FPS } from '../js/storyboard/scene15.js';
 import { SCENE as SCENE_A } from '../js/storyboard/sceneA.js';
 import { SCENE as SCENE_B } from '../js/storyboard/sceneB.js';
 import { SCENE as SCENE_C } from '../js/storyboard/sceneC.js';
+import { SCENE as SCENE_JUMP } from '../js/storyboard/sceneJump.js';
+import { SCENE as SCENE_DOOR } from '../js/storyboard/sceneDoor.js';
+import { SCENE as SCENE_LIFT } from '../js/storyboard/sceneLift.js';
+import {
+  POSE_DEFAULTS, lerpPose, blendPoseAt, velAt, applyFollowThrough,
+  tremor, osc, runPose, walkGait, sneakGait, phaseWalkPose, STRIDE,
+  dropTrajectory, stepTimes,
+} from '../js/engine/anim.js';
 import { applyCamera, sampleCamera, STAGE_W, STAGE_H } from '../js/engine/camera.js';
 import { fxMarkup } from '../js/engine/fx.js';
 
@@ -61,7 +69,7 @@ for (let i = 0; i <= DURATION * FPS; i++) {
 check(clean, 'all numeric tracks sample finite over 450 frames');
 check(['stride', 'wave', 'cheer', 'sneak', 'shock', 'reach', 'brace', 'land'].every((p) => Object.keys(POSES).includes(p)), 'required poses exist');
 check(MIRA_META.expressions.length === 7, '7 expressions');
-check(MIRA_META.poses.length === 10, '10 poses');
+check(MIRA_META.poses.length === 22, '22 poses');
 check(SHOTS.length === 6, '6 storyboard shots');
 
 // v2 test scenes: finite tracks, sane dutch angles, fx markup clean
@@ -86,7 +94,7 @@ for (const S of [SCENE_A, SCENE_B, SCENE_C]) {
   check(tl2.hasTrack('shake') || S.id === 'B' || true, `scene ${S.id}: built twice consistently`);
 }
 check(SCENE_A.env === 'rooftop' && SCENE_C.env === 'rooftop' && SCENE_B.env === 'bedroom', 'scene env assignment');
-check(Object.keys(POSES).length === 10, '10 pose definitions');
+check(Object.keys(POSES).length === 22, '22 pose definitions');
 check(typeof sneakPose(0.5) === 'object' && typeof flailPose(1.2) === 'object', 'sneak + flail helpers exist');
 
 const actionsSeen = new Set();
@@ -178,6 +186,180 @@ check(Object.values(wp).every((v) => Number.isFinite(v)), 'walkPose finite');
 check(wp.liftR >= 0 && wp.liftL >= 0, 'walk lifts non-negative');
 const br = idleBreath(1.2);
 check(Object.values(br).every((v) => Number.isFinite(v)), 'idleBreath finite');
+
+
+// ---------------------------------------------------- animation engine v3
+
+console.log('--- animation primitives');
+{
+  const near = (a, b, eps) => Math.abs(a - b) <= eps;
+
+  const m = lerpPose({ lean: 0, shoulderR: 0 }, { lean: 10, shoulderR: -80 }, 0.5);
+  check(near(m.lean, 5, 0.001), 'lerpPose mid lean');
+  check(near(m.shoulderR, -40, 0.001), 'lerpPose mid shoulder');
+  check(near(m.neck, POSE_DEFAULTS.neck, 0.001), 'lerpPose fills defaults');
+  check(near(m.hipL, POSE_DEFAULTS.hipL, 0.001), 'lerpPose fills default hipL');
+
+  const P = { stride: runPose(0.5), crouchLoad: Object.assign({}, POSE_DEFAULTS, { hipR: -36, kneeR: 68, shoulderR: -34 }) };
+  const keys = [
+    { t: 0, name: 'stride' },
+    { t: 1, name: 'crouchLoad', blend: 0.16, ease: (u) => u },
+  ];
+  let prevU = 0; let mono = true;
+  for (let t = 0; t <= 1.4; t += 0.02) {
+    const step = blendPoseAt(P, keys, t);
+    if (t >= 0.84) { if (step.u < prevU - 1e-9) mono = false; prevU = step.u; }
+  }
+  check(mono, 'blendPoseAt u monotonic');
+  check(near(prevU, 1, 0.001), 'blendPoseAt reaches full pose');
+
+  check(near(velAt((x) => 3 * x + 7, 2), 3, 0.01), 'velAt linear slope');
+
+  const still = applyFollowThrough(Object.assign({}, runPose(0.5)), 0);
+  check(Number.isFinite(still.neck) && Number.isFinite(still.shoulderR), 'followThrough finite at rest');
+  const moving = applyFollowThrough(Object.assign({}, runPose(0.5)), 400);
+  check(Number.isFinite(moving.neck) && Math.abs(moving.shoulderR) < 200, 'followThrough finite moving');
+
+  let bounded = true;
+  for (let t = -1; t <= 6; t += 0.1) {
+    const tr = tremor(t, { amp: 3, freq: 16, seed: 1 });
+    if (!Number.isFinite(tr) || Math.abs(tr) > 3.001) bounded = false;
+    const o = osc(t, 2, 3, 4, 5, 0);
+    if (!Number.isFinite(o) || Math.abs(o) > 5.001) bounded = false;
+  }
+  check(bounded, 'tremor/osc bounded and finite');
+  check(near(osc(1.5, 2, 3, 4, 5, 0), 0, 1e-9), 'osc before window is 0');
+  check(near(osc(3.5, 2, 3, 4, 5, 0), 0, 1e-9), 'osc after window is 0');
+
+  let gaitOk = true;
+  for (const gait of [runPose, walkGait, sneakGait]) {
+    const p0 = gait(0.3), p1 = gait(0.3 + 0.001);
+    for (const k of ['shoulderR', 'shoulderL', 'hipR', 'hipL', 'kneeR', 'kneeL']) {
+      if (Math.abs(p0[k] - p1[k]) >= 25 || !Number.isFinite(p1[k])) gaitOk = false;
+    }
+  }
+  check(gaitOk, 'gaits continuous and finite');
+
+  const stillA = phaseWalkPose({ name: 'phaseWalk', from: 0, to: 2, gait: 'run', stride: STRIDE.run, x: 100 });
+  const stillB = phaseWalkPose({ name: 'phaseWalk', from: 0, to: 2, gait: 'run', stride: STRIDE.run, x: 100 });
+  check(JSON.stringify(stillA) === JSON.stringify(stillB), 'phaseWalkPose static x is frozen (feet planted)');
+  const g0 = phaseWalkPose({ name: 'phaseWalk', from: 0, to: 2, gait: 'run', stride: STRIDE.run, x: 100 });
+  const g1 = phaseWalkPose({ name: 'phaseWalk', from: 0, to: 2, gait: 'run', stride: STRIDE.run, x: 110 });
+  check(Math.abs(g0.hipR - g1.hipR) < 30, 'phaseWalkPose advances smoothly with distance');
+  check(near(g0.phase, 100 / STRIDE.run, 0.001), 'phaseWalkPose exposes phase');
+}
+
+console.log('--- drop trajectory (impact physics)');
+{
+  const near = (a, b, eps) => Math.abs(a - b) <= eps;
+  const drop = dropTrajectory({
+    start: 2, y0: 770, ground: 880,
+    impacts: [{ t: 2.3, h: 40, dur: 0.4, squash: 0.2 }, { t: 2.8, h: 12, dur: 0.3, squash: 0.1 }],
+  });
+  check(drop(1.5).y === 770 && drop(1.5).squash === 1, 'drop parked at start height before release');
+  let grounded = true; let sawGround = false; let maxJump = 0;
+  for (let t = 2; t <= 4; t += 0.01) {
+    const { y, squash } = drop(t);
+    if (!Number.isFinite(y) || y > 880.01) grounded = false;
+    if (!(squash >= 0.4 && squash <= 1.15)) grounded = false;
+    if (y >= 879.5) sawGround = true;
+    if (t > 2.32 && t < 2.62) maxJump = Math.max(maxJump, 880 - y);
+  }
+  check(grounded, 'drop stays on/above the ground, squash sane');
+  check(sawGround, 'drop reaches the ground');
+  check(maxJump > 30, 'drop bounces after the first impact');
+  const settled = drop(3.9);
+  check(near(settled.y, 880, 0.5), 'drop settles on the ground');
+  check(near(settled.squash, 1, 0.02), 'drop squash returns to rest');
+}
+
+console.log('--- step timing');
+{
+  const xAt = (t) => 100 + 600 * t;
+  const steps = stepTimes(xAt, STRIDE.run, 0.2, 1.5);
+  let ok = steps.length >= 4;
+  for (let i = 1; i < steps.length; i++) if (!(steps[i] > steps[i - 1])) ok = false;
+  check(ok && steps[0] >= 0.2 && steps[steps.length - 1] <= 1.5, 'stepTimes footfalls ordered in window');
+}
+
+console.log('--- animation scenes (jump / door / lift)');
+{
+  const near = (a, b, eps) => Math.abs(a - b) <= eps;
+  const exprs = MIRA_META.expressions;
+
+  for (const [name, sc] of [['jump', SCENE_JUMP], ['door', SCENE_DOOR], ['lift', SCENE_LIFT]]) {
+    check(sc.duration === 5, `${name} duration 5s`);
+    check(sc.SHOTS.length === 5, `${name} five shots`);
+    check(near(sc.SHOTS.reduce((a, s2) => a + (s2.to - s2.from), 0), 5, 0.01), `${name} shot coverage`);
+    check(typeof sc.poseOverlay === 'function', `${name} has poseOverlay`);
+    check(sc.hook === undefined || typeof sc.hook === 'function', `${name} hook is a function`);
+    check(sc.follow === true, `${name} has follow-through`);
+
+    const { tl } = sc.build();
+    const pw = tl.actionAt('phaseWalk', 0.5);
+    check(!!pw && pw.name === 'phaseWalk', `${name} has phaseWalk action`);
+    check(pw && pw.gait === (name === 'jump' ? 'run' : 'walk'), `${name} gait type`);
+
+    check(Array.isArray(sc.poseKeys) && sc.poseKeys.length >= 5, `${name} poseKeys present`);
+    let lastT = -1; let ordered = true; let blendsOk = true;
+    for (const k of sc.poseKeys) {
+      if (!POSES[k.name]) ordered = false;
+      if (!(k.t > lastT)) ordered = false;
+      lastT = k.t;
+      if (k.blend !== undefined && !(k.blend > 0 && k.blend <= 0.6)) blendsOk = false;
+    }
+    check(ordered, `${name} poseKeys ordered and real`);
+    check(blendsOk, `${name} poseKeys blends sane`);
+    check(near(sc.poseKeys[0].t, 0, 0.001), `${name} starts at a pose key`);
+
+    let exprOk = true; let finiteOk = true;
+    for (let t = 0; t <= 5; t += 0.05) {
+      const e = tl.stateAt('miraExpr', t);
+      if (!exprs.includes(e)) exprOk = false;
+      const r = blendPoseAt(POSES, sc.poseKeys, t);
+      const pose = r.pose;
+      if (sc.poseOverlay) sc.poseOverlay(t, pose, { tl });
+      for (const k of ['shoulderR', 'shoulderL', 'hipR', 'hipL', 'neck', 'lean']) {
+        if (!Number.isFinite(pose[k]) || Math.abs(pose[k]) >= 175) finiteOk = false;
+      }
+    }
+    check(exprOk, `${name} all expressions exist`);
+    check(finiteOk, `${name} overlay joints finite and in range`);
+
+    // continuity scan at 10ms: a true pop teleports a joint in one step;
+    // fast (but continuous) blends like a startle snap stay well under 45°.
+    let prev = null; let maxJumpDeg = 0; let maxAt = '';
+    for (let t = 0; t <= 5.0001; t += 0.01) {
+      const pose = blendPoseAt(POSES, sc.poseKeys, t).pose;
+      if (sc.poseOverlay) sc.poseOverlay(t, pose, { tl });
+      if (prev) {
+        for (const k of ['shoulderR', 'shoulderL', 'hipR', 'hipL', 'kneeR', 'kneeL', 'neck']) {
+          const d = Math.abs(pose[k] - prev[k]);
+          if (d > maxJumpDeg) { maxJumpDeg = d; maxAt = `${t.toFixed(2)} ${k}`; }
+        }
+      }
+      prev = pose;
+    }
+    check(maxJumpDeg < 45, `${name} no joint pops (max 10ms delta ${maxJumpDeg.toFixed(1)}° at ${maxAt})`);
+  }
+
+  SCENE_LIFT.build();
+  check(typeof SCENE_LIFT.heldY === 'function', 'lift exposes heldY');
+  check(!!SCENE_LIFT.drop, 'lift exposes drop trajectory');
+  check(SCENE_LIFT.extraLayers['fx-mid'].includes('data-crate'), 'lift has crate markup');
+
+  const door = SCENE_DOOR.build();
+  const xa = door.tl.sample('miraX', 1.44);
+  check(xa > 1500, `door scene reaches the handle (x=${xa.toFixed(0)})`);
+  const xh = door.tl.sample('miraX', 2.4);
+  check(xh < 1450, `door scene staggers back from the handle (x=${xh.toFixed(0)})`);
+
+  const jump = SCENE_JUMP.build();
+  const yApex = jump.tl.sample('miraY', 1.46);
+  check(yApex < 700, `jump clears the vent (apex y=${yApex.toFixed(0)})`);
+  check(near(jump.tl.sample('miraY', 1.3), 880, 1), 'jump starts on the ground');
+  check(near(jump.tl.sample('miraY', 1.62), 880, 1), 'jump lands on the ground');
+}
 
 console.log(failures === 0 ? '\nALL TESTS PASSED' : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

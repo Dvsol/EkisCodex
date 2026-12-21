@@ -16,6 +16,10 @@ import { buildScene as buildMorning, SHOTS as MORNING_SHOTS } from './storyboard
 import { SCENE as SCENE_A } from './storyboard/sceneA.js';
 import { SCENE as SCENE_B } from './storyboard/sceneB.js';
 import { SCENE as SCENE_C } from './storyboard/sceneC.js';
+import { SCENE as SCENE_JUMP } from './storyboard/sceneJump.js';
+import { SCENE as SCENE_DOOR } from './storyboard/sceneDoor.js';
+import { SCENE as SCENE_LIFT } from './storyboard/sceneLift.js';
+import { phaseWalkPose, applyFollowThrough, velAt } from './engine/anim.js';
 import { cubicOut } from './engine/easing.js';
 
 // ============================================================ helpers
@@ -50,12 +54,15 @@ const MORNING = {
 };
 
 const SCENES = {
-  A: SCENE_A,
-  B: SCENE_B,
-  C: SCENE_C,
+  A: SCENE_JUMP,   // animation test A — jump / stumble / recover
+  B: SCENE_DOOR,   // animation test B — door / discovery / reaction
+  C: SCENE_LIFT,   // animation test C — heavy lift / drop
+  r1: { ...SCENE_A, id: 'r1', label: 'R1 · The Toppling' },
+  r2: { ...SCENE_B, id: 'r2', label: 'R2 · Closet Surprise' },
+  r3: { ...SCENE_C, id: 'r3', label: 'R3 · Leap of Faith' },
   morning: MORNING,
 };
-const SCENE_ORDER = ['A', 'B', 'C', 'morning'];
+const SCENE_ORDER = ['A', 'B', 'C', 'r1', 'r2', 'r3', 'morning'];
 
 // ============================================================ tabs
 
@@ -334,6 +341,17 @@ function setActiveShot(t) {
 
 // ---------------------------------------------------------------- render
 
+// Blend between two POSES over `dur` seconds ending at `untilT`.
+function samplePose(fromPose, toPose, untilT, t, dur, ease) {
+  const u = Math.max(0, Math.min(1, dur > 0 ? (t - (untilT - dur)) / dur : 1));
+  if (u <= 0) return { ...fromPose };
+  if (u >= 1) return { ...toPose };
+  const e = ease ? ease(u) : u;
+  const out = {};
+  for (const k of Object.keys(toPose)) out[k] = fromPose[k] + (toPose[k] - fromPose[k]) * e;
+  return out;
+}
+
 function renderScene(t) {
   const def = scene.def;
   const tl = scene.tl;
@@ -344,9 +362,26 @@ function renderScene(t) {
 
   // ---- Mira
   if (scene.miraRig) {
-    const poseName = tl.stateAt('miraPose', t) || 'idle';
     const expr = tl.stateAt('miraExpr', t) || 'neutral';
-    const pose = { ...(POSES[poseName] || POSES.idle) };
+
+    // pose source: blended pose keys (new animation scenes) or state (legacy)
+    let pose;
+    let poseName = 'idle';
+    if (def.poseKeys) {
+      const keys = def.poseKeys;
+      let idx = 0;
+      while (idx + 1 < keys.length && t >= keys[idx + 1].t) idx++;
+      if (idx === 0) pose = { ...(POSES[keys[0].name] || POSES.idle) };
+      else {
+        const prev = keys[idx - 1];
+        const step = keys[idx];
+        pose = samplePose(POSES[prev.name] || POSES.idle, POSES[step.name] || POSES.idle,
+          step.t, t, step.blend ?? 0.18, step.ease);
+      }
+    } else {
+      poseName = tl.stateAt('miraPose', t) || 'idle';
+      pose = { ...(POSES[poseName] || POSES.idle) };
+    }
 
     const walk = tl.actionAt('walk', t);
     const sneak = tl.actionAt('sneakWalk', t);
@@ -377,8 +412,25 @@ function renderScene(t) {
       pose.neck = -5;
     }
     if (flail) Object.assign(pose, flailPose(t, flail.amp ?? 1));
+
+    // distance-phased gait — feet plant, no sliding (phase follows x(t))
+    const phaseWalk = tl.actionAt('phaseWalk', t);
+    if (phaseWalk) Object.assign(pose, phaseWalkPose({ ...phaseWalk, x: tl.sample('miraX', t) }));
+
+    // scene-authored continuous overlay (strain tremor, windmills, breathing)
+    if (def.poseOverlay) def.poseOverlay(t, pose, { tl });
+
+    // secondary motion: head / shoulders / torso lag behind velocity
+    if (def.follow) {
+      const vx = velAt((tt) => tl.sample('miraX', tt), t);
+      const vy = velAt((tt) => tl.sample('miraY', tt), t);
+      const f = applyFollowThrough(pose, vx);
+      f.neck += Math.max(-8, Math.min(8, vy * 0.006));
+      Object.assign(pose, f);
+    }
+
     if (tl.hasTrack('miraLean')) pose.lean = (pose.lean || 0) + tl.sample('miraLean', t);
-    if (!walk && !sneak && !wave && !pointPulse && !jump && !flail && poseName === 'idle') {
+    if (!def.poseKeys && !walk && !sneak && !wave && !pointPulse && !jump && !flail && poseName === 'idle') {
       Object.assign(pose, idleBreath(t));
     }
 
@@ -518,7 +570,7 @@ function initPlayer() {
     else if (e.code === 'ArrowLeft') { e.preventDefault(); setPlaying(false); frameStep(-1); }
     else if (e.code === 'ArrowRight') { e.preventDefault(); setPlaying(false); frameStep(1); }
     else if (e.key === 'r' || e.key === 'R') { scene.t = 0; renderScene(0); syncScrubber(); }
-    else if (e.key >= '1' && e.key <= '4') { setPlaying(false); loadScene(SCENE_ORDER[Number(e.key) - 1]); }
+    else if (e.key >= '1' && e.key <= '7') { setPlaying(false); loadScene(SCENE_ORDER[Number(e.key) - 1]); }
   });
 
   $('#btn-png').addEventListener('click', exportPNG);

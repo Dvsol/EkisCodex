@@ -49,7 +49,9 @@ export const MIRA_META = {
   scale: 1.9,
   feetY: 880,
   expressions: ['neutral', 'happy', 'angry', 'sad', 'shocked', 'horrified', 'determined'],
-  poses: ['idle', 'wave', 'point', 'cheer', 'stride', 'sneak', 'shock', 'reach', 'brace', 'land'],
+  poses: ['idle', 'wave', 'point', 'cheer', 'stride', 'sneak', 'shock', 'reach', 'brace', 'land',
+    'crouchLoad', 'jumpUp', 'landDeep', 'scramble', 'braceWide', 'proud', 'relief',
+    'reachHandle', 'reachPull', 'crouchReach', 'holdHeavy', 'heave'],
 };
 
 const C = MIRA_COLORS;
@@ -514,6 +516,80 @@ export const POSES = {
     shoulderR: -72, elbowR: -44, shoulderL: 68, elbowL: 42,
     hipR: -32, kneeR: -46, hipL: 28, kneeL: 42,
     neck: 6, lean: 6, neckSY: 0.93,
+  },
+  crouchLoad: {
+    // anticipation: knees loaded, arms swung back, eyes on the target
+    shoulderR: 26, elbowR: -34, shoulderL: -26, elbowL: 34,
+    hipR: -26, kneeR: -38, hipL: 22, kneeL: 32,
+    neck: -6, lean: 16, neckSY: 0.95,
+  },
+  jumpUp: {
+    // airborne: arms throwing up, legs trailing, body stretched
+    shoulderR: -96, elbowR: -34, shoulderL: 96, elbowL: 34,
+    hipR: -12, kneeR: -30, hipL: 10, kneeL: 26,
+    liftR: 10, liftL: 6,
+    neck: -4, lean: 10, neckSY: 1.05,
+  },
+  landDeep: {
+    // absorbing a hard landing — knees deep, arms forward for balance
+    shoulderR: -58, elbowR: -52, shoulderL: 54, elbowL: 50,
+    hipR: -34, kneeR: -48, hipL: 30, kneeL: 42,
+    neck: 4, lean: 18, neckSY: 0.9,
+  },
+  scramble: {
+    // mid-stumble: legs scrambling, arms flailing out
+    shoulderR: -70, elbowR: -30, shoulderL: 74, elbowL: 26,
+    hipR: -18, kneeR: -22, liftR: 8,
+    hipL: 20, kneeL: 10,
+    neck: -2, lean: 22,
+  },
+  braceWide: {
+    // caught the balance: feet wide, arms spread
+    shoulderR: -98, elbowR: -16, shoulderL: 98, elbowL: 16,
+    hipR: -12, kneeR: -6, hipL: 12, kneeL: 6,
+    neck: 0, lean: -6,
+  },
+  proud: {
+    // hands on hips, chest out — emotional beat
+    shoulderR: -30, elbowR: -76, shoulderL: 30, elbowL: 76,
+    hipR: -3, kneeR: 0, hipL: 3, kneeL: 0,
+    neck: -4, lean: -2,
+  },
+  relief: {
+    // hand on chest, exhaling after a scare
+    shoulderR: -44, elbowR: -110, shoulderL: 6, elbowL: 10,
+    hipR: -2, kneeR: 0, hipL: 3, kneeL: 0,
+    neck: -6, lean: -4,
+  },
+  reachHandle: {
+    // right arm up to a door handle, leaning toward it
+    shoulderR: -116, elbowR: -4, shoulderL: 8, elbowL: 6,
+    hipR: -4, kneeR: 2, hipL: 4, kneeL: 0,
+    neck: -3, lean: 4,
+  },
+  reachPull: {
+    // arm on the lever, pulling the door back toward her
+    shoulderR: -134, elbowR: -14, shoulderL: 8, elbowL: 6,
+    hipR: -4, kneeR: 3, hipL: 4, kneeL: 0,
+    neck: -2, lean: -4,
+  },
+  crouchReach: {
+    // bending down over something heavy — arms hanging to grip it
+    shoulderR: -20, elbowR: -18, shoulderL: 18, elbowL: 16,
+    hipR: -22, kneeR: -34, hipL: 18, kneeL: 28,
+    neck: 8, lean: 22, neckSY: 0.96,
+  },
+  holdHeavy: {
+    // crate at the waist: forearms up under the load, leaning back
+    shoulderR: -14, elbowR: -92, shoulderL: 14, elbowL: 92,
+    hipR: -10, kneeR: -18, hipL: 8, kneeL: 14,
+    neck: -4, lean: -10,
+  },
+  heave: {
+    // pulling the weight up — elbows high, torso counter-leaning
+    shoulderR: -46, elbowR: -96, shoulderL: 46, elbowL: 96,
+    hipR: -14, kneeR: -24, hipL: 12, kneeL: 20,
+    neck: -6, lean: -18, neckSY: 1.03,
   },
 };
 
