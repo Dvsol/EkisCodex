@@ -85,6 +85,10 @@ export class Timeline {
     return tr.value(t);
   }
 
+  hasTrack(name) {
+    return Boolean(this.tracks[name]);
+  }
+
   stateAt(name, t) {
     const st = this.states[name];
     if (!st) throw new Error(`Unknown state: ${name}`);

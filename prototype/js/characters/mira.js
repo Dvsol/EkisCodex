@@ -1,52 +1,59 @@
-// MIRA — original protagonist.
+// MIRA — original protagonist (v2: cinematic rendering upgrade).
 //
 // Chibi-inspired puppet rig: oversized head (~45% of height), simplified body,
 // bold dark outlines, saturated palette. Built entirely from code so every
 // scene reuses the exact same geometry (identity is locked by construction).
 //
-// Local coordinate system: origin at the feet centre, -y is up.
-// Total art height (feet -> tallest hair tuft): 214 units.
+// v2 additions:
+//  - cel shading: directional shadow shapes + warm rim light (window key light)
+//  - richer eyes: lash line, larger catchlights, deep iris
+//  - 7 expressions: + horrified, determined (more exaggerated overall)
+//  - 10 poses: + sneak, shock, reach, brace, land
+//  - directional cast shadow anchored at the feet
 //
+// Local coordinate system: origin at the feet centre, -y is up.
 // Joints (data-j): lean, neck, shoulderR/L, elbowR/L, hipR/L, kneeR/L
-// Expressions (data-expr): neutral, happy, angry, sad, shocked
 
 import { OUT, limb, ell, rrect, path, starPoints } from '../engine/svg.js';
 
 export const MIRA_COLORS = {
   outline: OUT,
   skin: '#ffd9b8',
-  skinBack: '#f0bd93',
-  hair: '#ff7a4d',
-  hairDark: '#e85c2f',
-  hairLight: '#ffa06f',
-  iris: '#1fb98f',
-  pupil: '#17324a',
-  jacket: '#17b3a3',
-  jacketBack: '#129184',
+  skinBack: '#f0b98d',
+  hair: '#ff6b2e',
+  hairDark: '#dd4b14',
+  hairLight: '#ffab5e',
+  iris: '#0fae7e',
+  pupil: '#12283f',
+  jacket: '#0fbfa8',
+  jacketBack: '#0a9a87',
   tee: '#ffffff',
-  shorts: '#2f3e73',
-  shortsBack: '#26325c',
-  shoe: '#e63946',
-  shoeBack: '#c22735',
+  shorts: '#2b3a86',
+  shortsBack: '#212d6b',
+  shoe: '#ff3b4e',
+  shoeBack: '#d42233',
   sole: '#fff6ec',
   clip: '#ffd166',
-  blush: '#ff9d8a',
+  blush: '#ff8a7a',
   mouth: '#5b2338',
   tongue: '#ff6b8a',
   tear: '#7fd4ff',
+  rim: '#ffe6a8', // warm rim light
+  shadow: '#2b1b3d', // cel shadow tint
 };
 
 export const MIRA_META = {
   name: 'Mira',
   role: 'Protagonist',
   artHeight: 214,
-  scale: 1.9, // world units per local unit -> ~407 px tall on the 1080 stage
+  scale: 1.9,
   feetY: 880,
-  expressions: ['neutral', 'happy', 'angry', 'sad', 'shocked'],
-  poses: ['idle', 'wave', 'point', 'cheer', 'stride'],
+  expressions: ['neutral', 'happy', 'angry', 'sad', 'shocked', 'horrified', 'determined'],
+  poses: ['idle', 'wave', 'point', 'cheer', 'stride', 'sneak', 'shock', 'reach', 'brace', 'land'],
 };
 
 const C = MIRA_COLORS;
+const CEL = 'opacity="0.16"'; // cel shadow opacity
 
 // ---------------------------------------------------------------- geometry
 
@@ -63,25 +70,27 @@ const ANKLE_Y = -11;
 
 // ---------------------------------------------------------------- face
 
-function eyeOpen(cx, s = 1, { lid = false } = {}) {
+function eyeOpen(cx, s = 1, { lid = false, lash = true } = {}) {
+  const rx = (9.5 * s).toFixed(1);
+  const ry = (11.5 * s).toFixed(1);
   return `
     <g transform="translate(${cx} -136)">
-      <ellipse rx="${(9.5 * s).toFixed(1)}" ry="${(11.5 * s).toFixed(1)}" fill="#ffffff" stroke="${OUT}" stroke-width="3"/>
+      <ellipse rx="${rx}" ry="${ry}" fill="#ffffff" stroke="${OUT}" stroke-width="3"/>
       <circle cy="1" r="${(7 * s).toFixed(1)}" fill="${C.iris}"/>
       <circle cy="1" r="${(3.4 * s).toFixed(1)}" fill="${C.pupil}"/>
-      <circle cx="${(-2.6 * s).toFixed(1)}" cy="${(-3 * s).toFixed(1)}" r="${(2.6 * s).toFixed(1)}" fill="#ffffff"/>
-      <circle cx="${(2.4 * s).toFixed(1)}" cy="${(3 * s).toFixed(1)}" r="${(1.4 * s).toFixed(1)}" fill="#ffffff" opacity="0.85"/>
-      ${lid ? `<path d="M ${-10.5 * s} ${-8} L ${10.5 * s} ${-8} L ${10.5 * s} ${-15} L ${-10.5 * s} ${-15} Z" fill="${C.skin}" stroke="none"/>
+      <circle cx="${(-2.8 * s).toFixed(1)}" cy="${(-3.2 * s).toFixed(1)}" r="${(3 * s).toFixed(1)}" fill="#ffffff"/>
+      <circle cx="${(2.6 * s).toFixed(1)}" cy="${(3.2 * s).toFixed(1)}" r="${(1.6 * s).toFixed(1)}" fill="#ffffff" opacity="0.9"/>
+      ${lash ? `<path d="M ${-9.5 * s} ${-9} Q 0 ${-14.5} ${9.5 * s} ${-9}" fill="none" stroke="${OUT}" stroke-width="4.6" stroke-linecap="round"/>` : ''}
+      ${lid ? `<path d="M ${-10.5 * s} -8 L ${10.5 * s} -8 L ${10.5 * s} -15 L ${-10.5 * s} -15 Z" fill="${C.skin}" stroke="none"/>
       <line x1="${-10.5 * s}" y1="-8" x2="${10.5 * s}" y2="-8" stroke="${OUT}" stroke-width="3.4" stroke-linecap="round"/>` : ''}
     </g>`;
 }
 
 function happyEye(cx) {
-  return `<path d="M ${cx - 8.5} -133 Q ${cx} -143 ${cx + 8.5} -133" stroke="${OUT}" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+  return `<path d="M ${cx - 9} -132 Q ${cx} -144 ${cx + 9} -132" stroke="${OUT}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 }
 
 function brow(cx, expr, side) {
-  // side: -1 = left brow (screen left), +1 = right brow
   const s = side;
   const x0 = cx - 8 * s;
   const x1 = cx + 8 * s;
@@ -89,40 +98,67 @@ function brow(cx, expr, side) {
   let dd;
   switch (expr) {
     case 'happy':
-      dd = d(-155, -156);
+      dd = d(-156, -157);
       break;
     case 'angry':
-      dd = `M ${x0} ${s < 0 ? -156 : -156} L ${x1} ${s < 0 ? -148 : -148}`;
+      dd = s < 0 ? `M ${cx - 8} -157 L ${cx + 8} -147` : `M ${cx + 8} -157 L ${cx - 8} -147`;
       break;
     case 'sad':
-      dd = `M ${x0} ${s < 0 ? -149 : -149} L ${x1} ${s < 0 ? -157 : -157}`;
+      dd = s < 0 ? `M ${cx - 8} -148 L ${cx + 8} -158` : `M ${cx + 8} -148 L ${cx - 8} -158`;
       break;
     case 'shocked':
-      dd = d(-158, -159);
+      dd = d(-160, -161);
+      break;
+    case 'horrified':
+      dd = s < 0 ? `M ${cx - 9} -154 L ${cx + 9} -163` : `M ${cx + 9} -154 L ${cx - 9} -163`;
+      break;
+    case 'determined':
+      dd = s < 0 ? `M ${cx - 8} -159 L ${cx + 8} -149` : `M ${cx + 8} -159 L ${cx - 8} -149`;
       break;
     default:
       dd = d(-151, -152);
   }
-  // For angry/sad the straight-line ends must mirror properly:
-  if (expr === 'angry') dd = s < 0 ? `M ${cx - 8} -156 L ${cx + 8} -148` : `M ${cx + 8} -156 L ${cx - 8} -148`;
-  if (expr === 'sad') dd = s < 0 ? `M ${cx - 8} -149 L ${cx + 8} -157` : `M ${cx + 8} -149 L ${cx - 8} -157`;
-  return `<path d="${dd}" stroke="${C.hairDark}" stroke-width="4.2" fill="none" stroke-linecap="round"/>`;
+  return `<path d="${dd}" stroke="${C.hairDark}" stroke-width="4.4" fill="none" stroke-linecap="round"/>`;
 }
 
 function mouth(expr, { cx = 0 } = {}) {
   switch (expr) {
     case 'happy':
       return `
-        <path d="M ${cx - 10} -121 Q ${cx} -106 ${cx + 10} -121 Q ${cx} -115 ${cx - 10} -121 Z" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-        <path d="M ${cx - 4.5} -112 Q ${cx} -107 ${cx + 4.5} -112 Q ${cx} -114 ${cx - 4.5} -112 Z" fill="${C.tongue}" stroke="none"/>`;
+        <path d="M ${cx - 11} -122 Q ${cx} -104 ${cx + 11} -122 Q ${cx} -115 ${cx - 11} -122 Z" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M ${cx - 5} -112 Q ${cx} -105.5 ${cx + 5} -112 Q ${cx} -114.5 ${cx - 5} -112 Z" fill="${C.tongue}" stroke="none"/>`;
     case 'angry':
-      return `<path d="M ${cx - 7} -114 Q ${cx} -119 ${cx + 7} -114 Q ${cx} -116.5 ${cx - 7} -114 Z" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>`;
+      return `<path d="M ${cx - 8} -114 Q ${cx} -120 ${cx + 8} -114 Q ${cx} -117 ${cx - 8} -114 Z" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>`;
     case 'sad':
-      return `<path d="M ${cx - 6} -113 Q ${cx} -117 ${cx + 6} -113" stroke="${OUT}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+      return `<path d="M ${cx - 6.5} -112 Q ${cx} -118 ${cx + 6.5} -112" stroke="${OUT}" stroke-width="3.6" fill="none" stroke-linecap="round"/>`;
     case 'shocked':
-      return `<ellipse cx="${cx}" cy="-115" rx="5.5" ry="7" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.6"/>`;
+      return `
+        <ellipse cx="${cx}" cy="-114" rx="6.5" ry="8.5" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.8"/>
+        <ellipse cx="${cx}" cy="-110.5" rx="3.4" ry="3.8" fill="${C.tongue}" stroke="none"/>`;
+    case 'horrified':
+      return `<path d="M ${cx - 10} -113 Q ${cx - 5} -119 ${cx} -113 Q ${cx + 5} -107 ${cx + 10} -113 Q ${cx + 5} -109 ${cx} -115 Q ${cx - 5} -119 ${cx - 10} -113 Z" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.8" stroke-linejoin="round"/>`;
+    case 'determined':
+      return `
+        <path d="M ${cx - 9} -116 Q ${cx} -110 ${cx + 9} -117" fill="none" stroke="${OUT}" stroke-width="4" stroke-linecap="round"/>
+        <path d="M ${cx - 6} -113.5 L ${cx + 5} -116" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>`;
     default:
       return `<path d="M ${cx - 6} -115 Q ${cx} -111 ${cx + 6} -115" stroke="${OUT}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+  }
+}
+
+function extrasFor(expr, cx) {
+  // sweat / tears / marks that ride with an expression
+  switch (expr) {
+    case 'sad':
+      return `<path d="M ${cx + 4} -123 C ${cx + 7} -118 ${cx + 7} -114 ${cx + 4} -113 C ${cx + 1} -114 ${cx + 1} -118 ${cx + 4} -123 Z" fill="${C.tear}" stroke="${OUT}" stroke-width="2"/>`;
+    case 'shocked':
+      return `<path d="M ${cx + 22} -152 C ${cx + 25} -146 ${cx + 25} -141 ${cx + 22} -140 C ${cx + 19} -141 ${cx + 19} -146 ${cx + 22} -152 Z" fill="${C.tear}" stroke="${OUT}" stroke-width="2.2"/>`;
+    case 'horrified':
+      return `
+        <path d="M ${cx + 24} -156 C ${cx + 27.5} -149 ${cx + 27.5} -143 ${cx + 24} -142 C ${cx + 20.5} -143 ${cx + 20.5} -149 ${cx + 24} -156 Z" fill="${C.tear}" stroke="${OUT}" stroke-width="2.2"/>
+        <path d="M ${cx + 30} -136 C ${cx + 32.5} -131 ${cx + 32.5} -126 ${cx + 30} -125 C ${cx + 27.5} -126 ${cx + 27.5} -131 ${cx + 30} -136 Z" fill="${C.tear}" stroke="${OUT}" stroke-width="2"/>`;
+    default:
+      return '';
   }
 }
 
@@ -132,68 +168,78 @@ function faceFront3q(view, expr) {
   const lc = -15 + sx;
   const rc = 15 + sx;
   const farScale = view === '3q' ? 0.72 : 1;
+  const far = view === '3q' ? farScale : 1;
   let eyes = '';
-  let extra = '';
   switch (expr) {
     case 'happy':
       eyes = happyEye(lc) + happyEye(rc);
       break;
     case 'angry':
-      eyes = eyeOpen(lc, 0.95 * (view === '3q' ? farScale : 1), { lid: true }) + eyeOpen(rc, 0.95, { lid: true });
-      break;
-    case 'sad':
-      eyes = eyeOpen(lc, view === '3q' ? farScale : 1) + eyeOpen(rc, 1);
-      extra = `<path d="M ${rc + 3} -123 C ${rc + 6} -118 ${rc + 6} -114 ${rc + 3} -113 C ${rc} -114 ${rc} -118 ${rc + 3} -123 Z" fill="${C.tear}" stroke="${OUT}" stroke-width="2"/>`;
+      eyes = eyeOpen(lc, 0.95 * far, { lid: true }) + eyeOpen(rc, 0.95, { lid: true });
       break;
     case 'shocked':
-      eyes = eyeOpen(lc, 1.18 * (view === '3q' ? farScale : 1)) + eyeOpen(rc, 1.18);
+      eyes = eyeOpen(lc, 1.24 * far) + eyeOpen(rc, 1.24);
+      break;
+    case 'horrified':
+      eyes =
+        `<g transform="translate(${lc} -136)"><ellipse rx="${(11.5 * far).toFixed(1)}" ry="13.5" fill="#ffffff" stroke="${OUT}" stroke-width="3.2"/><circle r="3.2" fill="${C.pupil}"/><circle cx="-2.5" cy="-3" r="2.4" fill="#ffffff"/></g>` +
+        `<g transform="translate(${rc} -136)"><ellipse rx="11.5" ry="13.5" fill="#ffffff" stroke="${OUT}" stroke-width="3.2"/><circle r="3.2" fill="${C.pupil}"/><circle cx="2.5" cy="-3" r="2.4" fill="#ffffff"/></g>`;
+      break;
+    case 'determined':
+      eyes = eyeOpen(lc, 0.92 * far, { lid: true }) + eyeOpen(rc, 0.92, { lid: true });
       break;
     default:
-      eyes = eyeOpen(lc, view === '3q' ? farScale : 1) + eyeOpen(rc, 1);
+      eyes = eyeOpen(lc, far) + eyeOpen(rc, 1);
   }
   return `
     ${eyes}
     ${brow(lc, expr, -1)}
     ${brow(rc, expr, 1)}
     ${mouth(expr, { cx: sx })}
-    ${extra}`;
+    ${extrasFor(expr, sx)}`;
 }
 
 /** Single-eye profile face for the side view. */
 function faceSide(expr) {
   const cx = 20;
   let eye = '';
-  let extra = '';
   switch (expr) {
     case 'happy':
-      eye = `<path d="M ${cx - 7} -133 Q ${cx} -142 ${cx + 7} -133" stroke="${OUT}" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+      eye = `<path d="M ${cx - 7} -133 Q ${cx} -143 ${cx + 7} -133" stroke="${OUT}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
       break;
     case 'shocked':
-      eye = eyeOpen(cx, 1.15);
+    case 'horrified':
+      eye = eyeOpen(cx, 1.2);
+      break;
+    case 'determined':
+      eye = eyeOpen(cx, 0.92, { lid: true });
       break;
     default:
       eye = eyeOpen(cx, 1);
   }
   let browD;
-  if (expr === 'angry') browD = `M ${cx - 7} -156 L ${cx + 7} -149`;
-  else if (expr === 'sad') browD = `M ${cx - 7} -149 L ${cx + 7} -157`;
-  else if (expr === 'shocked') browD = `M ${cx - 7} -158 Q ${cx} -163 ${cx + 7} -157`;
-  else if (expr === 'happy') browD = `M ${cx - 7} -155 Q ${cx} -160 ${cx + 7} -155`;
+  if (expr === 'angry' || expr === 'determined') browD = `M ${cx - 7} -157 L ${cx + 7} -148`;
+  else if (expr === 'sad') browD = `M ${cx - 7} -148 L ${cx + 7} -158`;
+  else if (expr === 'shocked') browD = `M ${cx - 7} -160 Q ${cx} -165 ${cx + 7} -159`;
+  else if (expr === 'horrified') browD = `M ${cx - 8} -155 L ${cx + 8} -164`;
+  else if (expr === 'happy') browD = `M ${cx - 7} -156 Q ${cx} -161 ${cx + 7} -156`;
   else browD = `M ${cx - 7} -151 Q ${cx} -155 ${cx + 7} -152`;
 
-  let mouthD;
-  if (expr === 'happy') mouthD = `M 24 -120 Q 31 -112 35 -119`;
-  else if (expr === 'shocked') mouthD = null;
+  let mouthD = null;
+  if (expr === 'happy') mouthD = `M 24 -120 Q 31 -111 35 -119`;
+  else if (expr === 'shocked' || expr === 'horrified') mouthD = null;
   else if (expr === 'angry' || expr === 'sad') mouthD = `M 25 -113 Q 30 -117 34 -113`;
+  else if (expr === 'determined') mouthD = `M 25 -116 Q 31 -111 35 -118`;
   else mouthD = `M 25 -115 Q 30 -113 34 -116`;
 
-  if (expr === 'sad') {
-    extra = `<path d="M 23 -123 C 26 -118 26 -114 23 -113 C 20 -114 20 -118 23 -123 Z" fill="${C.tear}" stroke="${OUT}" stroke-width="2"/>`;
-  }
+  const extra =
+    expr === 'sad' || expr === 'shocked' || expr === 'horrified'
+      ? `<path d="M 24 -124 C 27 -119 27 -115 24 -114 C 21 -115 21 -119 24 -124 Z" fill="${C.tear}" stroke="${OUT}" stroke-width="2"/>`
+      : '';
   return `
     ${eye}
-    <path d="${browD}" stroke="${C.hairDark}" stroke-width="4.2" fill="none" stroke-linecap="round"/>
-    ${mouthD ? `<path d="${mouthD}" stroke="${OUT}" stroke-width="3.4" fill="none" stroke-linecap="round"/>` : `<ellipse cx="30" cy="-115" rx="4.5" ry="6" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.6"/>`}
+    <path d="${browD}" stroke="${C.hairDark}" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+    ${mouthD ? `<path d="${mouthD}" stroke="${OUT}" stroke-width="3.6" fill="none" stroke-linecap="round"/>` : `<ellipse cx="30" cy="-114" rx="5" ry="6.5" fill="${C.mouth}" stroke="${OUT}" stroke-width="2.8"/>`}
     ${extra}`;
 }
 
@@ -201,13 +247,14 @@ function faceSide(expr) {
 
 const HAIR_BACK_FRONT = `M -44 -140 C -46 -174 -28 -190 0 -190 C 28 -190 46 -174 44 -140 C 44 -118 42 -104 40 -96 C 34 -104 30 -116 28 -128 C 24 -120 16 -114 0 -114 C -16 -114 -24 -120 -28 -128 C -30 -116 -34 -104 -40 -96 C -42 -104 -44 -118 -44 -140 Z`;
 
-// Bangs sit high enough that the brow line (y ≈ -151..-157) always shows.
 const BANGS_FRONT = `M -37 -160 C -35 -174 -22 -182 -2 -183 C 18 -184 34 -175 37 -160 C 31 -166 25 -168 19 -166 C 11 -163 7 -158 1 -162 C -7 -167 -15 -163 -23 -165 C -29 -167 -33 -164 -37 -160 Z`;
 
-// Chunky, readable tufts (strong silhouette — no thin spikes).
 const TUFT_L = `M -24 -174 C -40 -188 -42 -212 -22 -212 C -25 -197 -20 -185 -8 -175 Z`;
 const TUFT_C = `M -8 -182 C -14 -204 2 -218 16 -206 C 5 -202 -2 -194 -4 -180 Z`;
 const TUFT_R = `M 6 -180 C 22 -200 48 -204 58 -186 C 45 -189 32 -183 22 -172 C 18 -177 12 -179 6 -180 Z`;
+
+// warm hair sheen (window light from the right)
+const HAIR_SHEEN = `M 20 -180 C 34 -175 44 -164 45 -150 C 40 -158 32 -166 20 -170 Z`;
 
 function headOutline(view) {
   if (view === 'side') {
@@ -221,10 +268,11 @@ function hairFrontSVG(view) {
     const back = `M -36 -130 C -40 -168 -22 -190 4 -188 C 22 -186 34 -176 36 -162 L 28 -158 C 24 -168 14 -174 4 -173 C -8 -171 -16 -160 -18 -148 C -20 -136 -22 -122 -26 -112 C -32 -106 -38 -118 -38 -128 Z`;
     const bangs = `M -14 -176 C 0 -184 18 -182 30 -170 C 34 -164 35 -158 35 -154 L 27 -155 C 22 -162 14 -166 6 -165 C -2 -164 -8 -158 -12 -150 C -14 -158 -16 -168 -14 -176 Z`;
     return `
-      ${path(back, C.hair, 3.5)}
+      ${path(back, C.hairDark, 3.5)}
       ${path(bangs, C.hair, 3.5)}
       ${path(`M -10 -184 C -18 -200 -12 -214 4 -206 C 0 -198 -2 -190 -4 -182 Z`, C.hair, 3.5)}
       ${path(`M 8 -184 C 24 -194 38 -190 44 -178 C 34 -180 24 -176 16 -170 Z`, C.hair, 3.5)}
+      ${path(`M 18 -176 C 30 -172 38 -164 40 -154 C 35 -160 28 -166 18 -168 Z`, C.hairLight, 0, 'none', 'opacity="0.65"')}
       <polygon points="${starPoints(2, -167, 8.5, 4)}" fill="${C.clip}" stroke="${OUT}" stroke-width="2.2"/>`;
   }
   const sx = view === '3q' ? 6 : 0;
@@ -237,6 +285,7 @@ function hairFrontSVG(view) {
     ${path(TUFT_L, C.hair, 3.5)}
     ${path(TUFT_C, C.hair, 3.5)}
     ${path(TUFT_R, C.hair, 3.5)}
+    ${path(HAIR_SHEEN, C.hairLight, 0, 'none', 'opacity="0.75"')}
     ${lock}
     <polygon points="${starPoints(-27 + sx, -162, 9, 4.2)}" fill="${C.clip}" stroke="${OUT}" stroke-width="2.2"/>`;
 }
@@ -253,8 +302,8 @@ function blinkSVG(view) {
   }
   const sx = view === '3q' ? 7 : 0;
   return `<g data-blink opacity="0">
-    <rect x="${-25 + sx}" y="-148" width="21" height="27" rx="9" fill="${C.skin}" stroke="none"/>
-    <rect x="${4 + sx}" y="-148" width="21" height="27" rx="9" fill="${C.skin}" stroke="none"/>
+    <rect x="${-25 + sx}" y="-149" width="21" height="28" rx="9" fill="${C.skin}" stroke="none"/>
+    <rect x="${4 + sx}" y="-149" width="21" height="28" rx="9" fill="${C.skin}" stroke="none"/>
   </g>`;
 }
 
@@ -282,16 +331,30 @@ function headSVG(view, activeExpr) {
       ? path(`M -36 -134 C -42 -170 -24 -192 4 -190 C 24 -188 37 -176 38 -160 C 34 -168 26 -174 16 -176 C 4 -178 -8 -172 -14 -160 C -20 -148 -22 -130 -26 -116 C -32 -108 -38 -120 -38 -130 Z`, C.hairDark, 3.5)
       : path(HAIR_BACK_FRONT, C.hairDark, 3.5);
 
+  // cool cel shadow on the far (left) side of the face
+  const faceShadow =
+    view === 'side'
+      ? ''
+      : `<path d="M -36 -150 C -34 -168 -20 -177 0 -177 C -8 -170 -14 -160 -15 -140 C -16 -122 -12 -110 -2 -103 C -14 -104 -24 -110 -30 -122 C -35 -132 -37 -142 -36 -150 Z" fill="${C.shadow}" opacity="0.10"/>`;
+
+  // warm rim light along the right edge (key light from the window)
+  const rim =
+    view === 'side'
+      ? `<path d="M 36 -160 C 38 -150 38 -140 37 -134 C 41 -132 43 -129 43 -126 C 44 -122 42 -118 40 -114" fill="none" stroke="${C.rim}" stroke-width="4" stroke-linecap="round" opacity="0.85"/>`
+      : `<path d="M 30 -162 C 36 -152 37 -140 36 -130 C 36 -120 33 -110 28 -104" fill="none" stroke="${C.rim}" stroke-width="4.2" stroke-linecap="round" opacity="0.85"/>`;
+
   return `
   <g data-j="neck" data-pivot="${ATTACH[view].neck.join(',')}">
     ${hairBack}
     ${path(headOutline(view), C.skin, 3.5)}
+    ${faceShadow}
     ${earsSVG(view)}
     ${blush}
     ${nose}
     ${groups}
     ${blinkSVG(view)}
     ${hairFrontSVG(view)}
+    ${rim}
   </g>`;
 }
 
@@ -308,6 +371,7 @@ function armSVG(side, view, back) {
   return `
   <g data-j="${jS}" data-pivot="${sx},${sy}">
     ${limb(sx, sy, ex, ELBOW_Y, jack, 13)}
+    ${!back ? `<path d="M ${sx + 5} ${sy - 3} L ${sx + 5} ${ELBOW_Y + 4}" stroke="${C.rim}" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.65"/>` : ''}
     <g data-j="${jE}" data-pivot="${ex},${ELBOW_Y}">
       ${limb(ex, ELBOW_Y, sx, WRIST_Y, skin, 10)}
       ${ell(sx, WRIST_Y + 2, 7.5, 7.5, skin, 3)}
@@ -320,6 +384,7 @@ function shoeSVG(ax, mirror, back) {
   const body = `
     <path d="M -8 -13 L 4 -13 C 10 -13 14 -10 15 -6 C 15.5 -3.5 14 -1 10 -0.5 L -6 0 C -10.5 0 -13 -3 -13 -7 C -13 -11 -11 -13 -8 -13 Z" fill="${red}" stroke="${OUT}" stroke-width="3.4" stroke-linejoin="round"/>
     <path d="M -13 -5.5 C -13.5 -2 -10.5 -0.3 -6 0.1 L 10 -0.4 C 14 -0.9 15.6 -3.4 15.1 -6 L 13.6 -6 C 13.9 -4 12.6 -2.7 9.4 -2.3 L -6.4 -1.8 C -9.4 -2.1 -11.3 -3.6 -11.4 -6 Z" fill="${C.sole}" stroke="none"/>
+    <path d="M 4 -12 C 10 -12 13.4 -9.6 14.4 -6.6" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>
     <line x1="-1" y1="-11" x2="3" y2="-7" stroke="#fff6ec" stroke-width="2.4" stroke-linecap="round"/>
     <line x1="4" y1="-12" x2="8" y2="-8" stroke="#fff6ec" stroke-width="2.4" stroke-linecap="round"/>`;
   return mirror ? `<g transform="translate(${2 * ax} 0) scale(-1 1)">${body}</g>` : body;
@@ -343,34 +408,45 @@ function legSVG(side, view, back) {
 }
 
 function torsoSVG(view) {
-  const jacket = view === 'side' ? C.jacket : C.jacket;
-  const jack = view === 'side' ? jacket : jacket;
-  const shortsFill = view === 'side' ? C.shorts : C.shorts;
+  const jack = C.jacket;
   if (view === 'side') {
     return `
       ${rrect(-6, -108, 12, 12, 4, C.skin, 3)}
       ${path(`M -13 -97 C -16 -84 -15 -68 -13 -57 L 13 -57 C 15 -68 17 -84 15 -97 C 8 -103 -6 -103 -13 -97 Z`, jack, 3.5)}
+      <path d="M -13 -95 C -16 -84 -15 -68 -13 -58 L -5 -58 C -7 -70 -8 -84 -7 -97 Z" fill="${C.shadow}" ${CEL}/>
+      <path d="M 12 -96 C 15 -85 14 -70 12 -59" fill="none" stroke="${C.rim}" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
       <line x1="6" y1="-99" x2="5" y2="-58" stroke="${OUT}" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M -14 -60 L 13 -60 L 12 -44 L 2 -44 L 0 -51 L -2 -44 L -12 -44 Z" fill="${shortsFill}" stroke="${OUT}" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M -14 -60 L 13 -60 L 12 -44 L 2 -44 L 0 -51 L -2 -44 L -12 -44 Z" fill="${C.shorts}" stroke="${OUT}" stroke-width="3.5" stroke-linejoin="round"/>
       <line x1="-13" y1="-56" x2="13" y2="-56" stroke="${OUT}" stroke-width="2.4"/>`;
   }
   const sx = view === '3q' ? 6 : 0;
   return `
     ${rrect(-6, -108, 12, 12, 4, C.skin, 3)}
     ${path(`M -22 -97 C -25 -84 -21 -68 -19 -57 L 19 -57 C 21 -68 25 -84 22 -97 C 13 -104 -13 -104 -22 -97 Z`, jack, 3.5)}
+    <path d="M -22 -95 C -25 -84 -21 -68 -19 -58 L -7 -58 C -9 -72 -11 -86 -10 -101 L -13 -102 C -17 -99 -21 -97 -22 -95 Z" fill="${C.shadow}" ${CEL}/>
+    <path d="M 20 -96 C 23 -85 20 -70 18 -58" fill="none" stroke="${C.rim}" stroke-width="3.2" stroke-linecap="round" opacity="0.75"/>
     <path d="M ${-7 + sx} -100 L ${7 + sx} -100 L ${sx} -82 Z" fill="${C.tee}" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
     <path d="M ${-7 + sx} -100 C ${-6 + sx} -85 ${-5 + sx} -70 ${-4 + sx} -57" stroke="${OUT}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <path d="M ${7 + sx} -100 C ${6 + sx} -85 ${5 + sx} -70 ${4 + sx} -57" stroke="${OUT}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <path d="M -15 -76 L -6 -76 L -7 -67 L -14 -67 Z" fill="${C.jacketBack}" stroke="${OUT}" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M -19 -60 L 19 -60 L 18 -44 L 5 -44 L 0 -51 L -5 -44 L -18 -44 Z" fill="${shortsFill}" stroke="${OUT}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M -19 -60 L 19 -60 L 18 -44 L 5 -44 L 0 -51 L -5 -44 L -18 -44 Z" fill="${C.shorts}" stroke="${OUT}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M -19 -59 L -7 -59 L -7 -45 L -18 -45 Z" fill="${C.shadow}" ${CEL}/>
     <line x1="-19" y1="-56" x2="19" y2="-56" stroke="${OUT}" stroke-width="2.4"/>`;
 }
 
 // ---------------------------------------------------------------- assembly
 
+/** Directional cast shadow (light comes from the window, right side). */
+function castShadowSVG() {
+  return `
+    <ellipse cx="-16" cy="3" rx="58" ry="12.5" fill="${C.shadow}" opacity="0.28"/>
+    <ellipse cx="-6" cy="2" rx="34" ry="8" fill="${C.shadow}" opacity="0.3"/>`;
+}
+
 /** Build the full Mira puppet as an SVG markup string. */
-export function buildMira({ view = 'front', expression = 'neutral' } = {}) {
+export function buildMira({ view = 'front', expression = 'neutral', shadow = true } = {}) {
   return `<g class="mira" data-char="mira" data-view="${view}">
+    ${shadow ? castShadowSVG() : ''}
     <g data-j="lean" data-pivot="0,0">
       ${legSVG('L', view, true)}
       ${armSVG('L', view, true)}
@@ -389,14 +465,13 @@ export function buildMiraHead({ view = 'front', expression = 'neutral' } = {}) {
 
 // ---------------------------------------------------------------- poses
 
-/** Named body poses — five required by the prototype spec. */
+/** Named body poses — ten, including v2 reaction set. */
 export const POSES = {
   idle: {
     shoulderR: -7, elbowR: -4, shoulderL: 7, elbowL: 4,
     hipR: -2, kneeR: 0, hipL: 2, kneeL: 0, neck: 0, lean: 0,
   },
   wave: {
-    // upper arm swings out first, forearm rises — keeps the hand clear of the hair
     shoulderR: -95, elbowR: -55, shoulderL: 8, elbowL: 5,
     hipR: -3, kneeR: 2, hipL: 3, kneeL: 0, neck: 5, lean: -1,
   },
@@ -405,37 +480,86 @@ export const POSES = {
     hipR: -5, kneeR: 5, hipL: 4, kneeL: 0, neck: -3, lean: 2,
   },
   cheer: {
-    // arms open in a clear V outside the hair silhouette
     shoulderR: -105, elbowR: -50, shoulderL: 105, elbowL: 50,
     hipR: -7, kneeR: -12, hipL: 7, kneeL: 12, neck: -5, lean: 0,
   },
   stride: {
     shoulderR: 14, elbowR: -10, shoulderL: -14, elbowL: 8,
-    hipR: -16, kneeR: -14, hipL: 12, kneeL: 6, neck: 0, lean: 1,
+    hipR: -16, kneeR: -14, hipL: 12, kneeL: 6, neck: 0, lean: 1.5,
+  },
+  sneak: {
+    // crouched creep — knees bent, arms curled, leaning into the step
+    shoulderR: -34, elbowR: -52, shoulderL: 30, elbowL: 50,
+    hipR: -12, kneeR: -26, hipL: 10, kneeL: 22,
+    neck: 4, lean: 8, neckSY: 0.97,
+  },
+  shock: {
+    // blown back — arms splayed, legs braced wide, head stretched
+    shoulderR: -118, elbowR: -42, shoulderL: 118, elbowL: 42,
+    hipR: -14, kneeR: -22, hipL: 14, kneeL: 22,
+    neck: -8, lean: 8, neckSX: 1.1, neckSY: 1.12,
+  },
+  reach: {
+    shoulderR: -92, elbowR: -16, shoulderL: 14, elbowL: 22,
+    hipR: -6, kneeR: 6, hipL: 5, kneeL: 0, neck: -5, lean: -3,
+  },
+  brace: {
+    // hands up in front, knees loaded
+    shoulderR: -56, elbowR: -74, shoulderL: 52, elbowL: 70,
+    hipR: -16, kneeR: -30, hipL: 12, kneeL: 24,
+    neck: 3, lean: 9,
+  },
+  land: {
+    // deep landing crouch — compressed
+    shoulderR: -72, elbowR: -44, shoulderL: 68, elbowL: 42,
+    hipR: -32, kneeR: -46, hipL: 28, kneeL: 42,
+    neck: 6, lean: 6, neckSY: 0.93,
   },
 };
 
 /**
- * Procedural walk cycle — front-view "jaunty strut": alternating hip swing,
- * foot lift, knee follow and a body bob. Returns pose deltas for applyPose().
+ * Procedural walk cycle — front-view "jaunty strut" with hip swing,
+ * foot lift, knee follow and a body bob.
  */
 export function walkPose(t, freq = 2.6) {
   const p = t * 2 * Math.PI * freq;
   const sR = Math.sin(p);
   const sL = Math.sin(p + Math.PI);
   return {
-    shoulderR: -7 + 11 * sL,
-    elbowR: -6,
-    shoulderL: 7 + 11 * sR,
-    elbowL: 6,
-    hipR: 16 * sR,
-    kneeR: 14 * Math.max(0, sR),
-    hipL: 16 * sL,
-    kneeL: 14 * Math.max(0, sL),
-    liftR: 7 * Math.max(0, sR),
-    liftL: 7 * Math.max(0, sL),
+    shoulderR: -7 + 13 * sL,
+    elbowR: -8,
+    shoulderL: 7 + 13 * sR,
+    elbowL: 8,
+    hipR: 18 * sR,
+    kneeR: 16 * Math.max(0, sR),
+    hipL: 18 * sL,
+    kneeL: 16 * Math.max(0, sL),
+    liftR: 8 * Math.max(0, sR),
+    liftL: 8 * Math.max(0, sL),
     neck: 2 * Math.sin(2 * p),
-    lean: 1.5,
+    lean: 2.5,
+  };
+}
+
+/** Cautious sneak cycle — smaller steps, extra bob, arms wobbling. */
+export function sneakPose(t, freq = 1.7) {
+  const p = t * 2 * Math.PI * freq;
+  const sR = Math.sin(p);
+  const sL = Math.sin(p + Math.PI);
+  return {
+    shoulderR: -34 + 7 * Math.sin(p * 2),
+    elbowR: -52,
+    shoulderL: 30 - 7 * Math.sin(p * 2),
+    elbowL: 50,
+    hipR: 11 * sR,
+    kneeR: -24 - 8 * Math.max(0, sR),
+    hipL: 11 * sL,
+    kneeL: -22 - 8 * Math.max(0, sL),
+    liftR: 6 * Math.max(0, sR),
+    liftL: 6 * Math.max(0, sL),
+    neck: 3 * Math.sin(p),
+    lean: 8,
+    neckSY: 0.97,
   };
 }
 
@@ -446,5 +570,18 @@ export function idleBreath(t) {
     shoulderL: 7 - 1.4 * Math.sin(t * 2.9),
     neck: 1.2 * Math.sin(t * 1.7),
     lean: 0.6 * Math.sin(t * 1.3),
+  };
+}
+
+/** Panicked flail — used during reactions (arms alternate wildly). */
+export function flailPose(t, amp = 1) {
+  const a = Math.sin(t * 21);
+  const b = Math.sin(t * 17 + 1.3);
+  return {
+    shoulderR: -110 + 26 * a * amp,
+    elbowR: -40 + 20 * b * amp,
+    shoulderL: 110 - 26 * b * amp,
+    elbowL: 40 - 20 * a * amp,
+    neck: -4 + 4 * a * amp,
   };
 }

@@ -1,4 +1,4 @@
-// Generic puppet-rig mount.
+// Generic puppet-rig mount (v2 — adds head squash & stretch).
 //
 // Any character SVG built with
 //   <g data-j="jointName" data-pivot="px,py"> ...nested joints... </g>
@@ -7,6 +7,7 @@
 // can be driven by the returned controller:
 //   rig.setJoint(name, deg, lift?)   rotate a joint (optionally lift it)
 //   rig.applyPose(poseObject)        apply a pose's joint angles
+//     extra pose keys: lean, liftR, liftL, neckSX, neckSY (head squash)
 //   rig.setExpression(name)          swap the visible expression group
 //   rig.setBlink(on)                 eyelid overlay
 //   rig.setRoot(x, y, scale, opts)   place the character in world space
@@ -19,11 +20,26 @@ export function mountRig(root) {
   });
   const exprGroups = Array.from(root.querySelectorAll('[data-expr]'));
   const blink = root.querySelector('[data-blink]');
-  const current = { hipR: 0, hipL: 0 };
+  const current = { hipR: 0, hipL: 0, neck: 0, neckSX: 1, neckSY: 1 };
+
+  const applyNeck = () => {
+    const j = joints.get('neck');
+    if (!j) return;
+    const { px, py } = j;
+    j.el.setAttribute(
+      'transform',
+      `translate(${px} ${py}) rotate(${current.neck.toFixed(2)}) scale(${current.neckSX.toFixed(3)} ${current.neckSY.toFixed(3)}) translate(${-px} ${-py})`
+    );
+  };
 
   const setJoint = (name, deg, lift = 0) => {
     const j = joints.get(name);
     if (!j) return;
+    if (name === 'neck') {
+      current.neck = deg;
+      applyNeck();
+      return;
+    }
     const liftPart = lift ? `translate(0 ${(-lift).toFixed(2)}) ` : '';
     j.el.setAttribute('transform', `${liftPart}rotate(${deg.toFixed(2)} ${j.px} ${j.py})`);
   };
@@ -45,6 +61,12 @@ export function mountRig(root) {
         } else if (key === 'liftL') {
           current.hipL = pose.hipL ?? current.hipL;
           setJoint('hipL', current.hipL, val);
+        } else if (key === 'neckSX') {
+          current.neckSX = val;
+          applyNeck();
+        } else if (key === 'neckSY') {
+          current.neckSY = val;
+          applyNeck();
         } else {
           if (key === 'hipR') current.hipR = val;
           if (key === 'hipL') current.hipL = val;

@@ -254,6 +254,34 @@ main { padding: 26px; max-width: 1680px; margin: 0 auto; }
 .check-list li { padding: 5px 0; border-bottom: 1px dashed #2b2740; }
 .check-list li:last-child { border-bottom: none; color: var(--ok); font-weight: 700; }
 
+/* ------------------------------------------------------ scene switch */
+
+.scene-switch {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  margin-bottom: 16px;
+}
+.scene-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 9px 16px; border-radius: 12px; cursor: pointer;
+  background: #1b1730; border: 1.5px solid #2e2949; color: #cfc9e4;
+  font-size: 13px; font-weight: 600; line-height: 1.25; text-align: left;
+  transition: border-color .15s, background .15s, transform .1s;
+}
+.scene-btn b {
+  display: inline-block; min-width: 18px; color: var(--accent);
+  font-size: 12px; letter-spacing: .5px;
+}
+.scene-btn span { font-size: 11px; color: var(--muted); font-weight: 500; }
+.scene-btn:hover { border-color: #4a4370; transform: translateY(-1px); }
+.scene-btn.active {
+  background: #241d3f; border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 6px 18px -8px var(--accent);
+}
+.scene-current {
+  margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent-2);
+  font-family: ui-monospace, monospace;
+}
+
 /* ---------------------------------------------------------- footer */
 
 .app-footer {
