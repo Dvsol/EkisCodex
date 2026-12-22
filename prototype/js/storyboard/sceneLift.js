@@ -113,8 +113,11 @@ export const SCENE = {
     tl.track('miraX', [
       { t: 0, v: 890 },
       { t: 0.2, v: 920, ease: quadIn },         // accelerate
-      { t: 0.82, v: 1105, ease: linear },       // cruise
-      { t: 1.15, v: 1150, ease: quadOut },      // stop at the crate
+      { t: 0.75, v: 1105, ease: linear },       // cruise
+      { t: 1.05, v: 1156, ease: quadOut },      // arrive
+      { t: 1.11, v: 1145, ease: cubicOut },     // scuff step — setting the feet
+      { t: 1.17, v: 1153, ease: cubicOut },     // scuff step
+      { t: 1.24, v: 1150, ease: cubicInOut },   // stance settled
       { t: 2.15, v: 1150 },
       { t: 2.27, v: 1196, ease: cubicOut },     // heavy step 1
       { t: 2.33, v: 1196 },
@@ -137,10 +140,10 @@ export const SCENE = {
       .track('miraScale', [{ t: 0, v: 1 }, { t: 5, v: 1 }])
       .track('miraSquash', [
         { t: 0, v: 1 },
-        { t: 1.15, v: 1 },
-        { t: 1.3, v: 0.92, ease: cubicOut },    // loading the grip
-        { t: 1.45, v: 1.02, ease: cubicOut },   // first pull strain
-        { t: 1.58, v: 0.97, ease: cubicOut },   // slip thud
+        { t: 1.2, v: 1 },
+        { t: 1.34, v: 0.92, ease: cubicOut },   // loading the grip
+        { t: 1.48, v: 1.02, ease: cubicOut },   // first pull strain
+        { t: 1.6, v: 0.97, ease: cubicOut },    // slip thud
         { t: 1.68, v: 1, ease: cubicInOut },
         { t: 1.78, v: 0.93, ease: cubicOut },   // second load
         { t: 1.95, v: 1.03, ease: cubicOut },
@@ -167,16 +170,12 @@ export const SCENE = {
         { t: 3.3, v: 0, ease: cubicInOut },
         { t: 5, v: 0 },
       ])
-      .track('fade', [
-        { t: 0, v: 1 },
-        { t: 0.26, v: 0, ease: cubicOut },
-        { t: 4.6, v: 0 },
-        { t: 5, v: 1, ease: cubicIn },
-      ]);
+      ;
 
     this.poseKeys = [
       { t: 0, name: 'stride' },
-      { t: 1.15, name: 'crouchReach', blend: 0.26, ease: cubicOut },  // bend & grip
+      { t: 1.04, name: 'braceWide', blend: 0.14, ease: cubicOut },    // feet set, balance wide
+      { t: 1.2, name: 'crouchReach', blend: 0.2, ease: cubicOut },    // bend & grip
       { t: 1.75, name: 'heave', blend: 0.2, ease: cubicOut },         // second pull
       { t: 2.08, name: 'holdHeavy', blend: 0.26, ease: cubicInOut },  // waist hold
       { t: 2.45, name: 'shock', blend: 0.13, ease: cubicOut },        // release snap
@@ -197,7 +196,10 @@ export const SCENE = {
       { t: 4.6, v: 'determined' },
     ]);
 
-    tl.action({ name: 'phaseWalk', from: 0, to: 1.18, gait: 'walk', stride: STRIDE.walk });
+    tl.action({ name: 'phaseWalk', from: 0, to: 1.05, gait: 'walk', stride: STRIDE.walk });
+    tl.action({ name: 'phaseWalk', from: 1.05, to: 1.34, gait: 'walk', stride: STRIDE.walk, legsOnly: true });
+    // heavy steps under the load plant their feet (arms keep carrying)
+    tl.action({ name: 'phaseWalk', from: 2.12, to: 2.52, gait: 'walk', stride: STRIDE.walk, legsOnly: true });
 
     // ---- crate physics --------------------------------------------------
     this.heldY = (t) => {
@@ -219,7 +221,7 @@ export const SCENE = {
     });
 
     const xAt = (t) => tl.sample('miraX', t);
-    const contacts = stepTimes(xAt, STRIDE.walk, 0.1, 1.12);
+    const contacts = stepTimes(xAt, STRIDE.walk, 0.1, 1.02);
     this.fx = [
       { type: 'ambientMotes', layer: 'fx-fg', params: { count: 14 }, from: 0, to: 5 },
       ...contacts.map((ct, i) => ({
@@ -227,6 +229,8 @@ export const SCENE = {
         params: { cx: Math.round(xAt(ct) + (i % 2 ? 14 : -14)), cy: 874, count: 4, seed: 5 + i * 4 },
         from: ct, to: ct + 0.3,
       })),
+      { type: 'dustPuff', layer: 'fx-mid', params: { cx: 1147, cy: 876, count: 3, seed: 71 }, from: 1.1, to: 1.34 },    // foot set
+      { type: 'dustPuff', layer: 'fx-mid', params: { cx: 1155, cy: 876, count: 3, seed: 75 }, from: 1.16, to: 1.4 },    // foot set
       { type: 'dustPuff', layer: 'fx-mid', params: { cx: 1180, cy: 874, count: 6, seed: 21 }, from: 1.58, to: 2.0 },   // slip thud
       { type: 'dustPuff', layer: 'fx-mid', params: { cx: 1214, cy: 874, count: 4, seed: 31 }, from: 2.2, to: 2.5 },    // step 1
       { type: 'dustPuff', layer: 'fx-mid', params: { cx: 1244, cy: 876, count: 4, seed: 35 }, from: 2.36, to: 2.62 },  // step 2

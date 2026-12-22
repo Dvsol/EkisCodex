@@ -49,8 +49,8 @@ export const SCENE = {
     ])
       .track('camFocusX', [
         { t: 0, v: 260 },
-        { t: 1.02, v: 770, ease: cubicOut },
-        { t: 1.46, v: 1010, ease: sineInOut },
+        { t: 1.06, v: 670, ease: cubicOut },
+        { t: 1.46, v: 945, ease: sineInOut },
         { t: 1.74, v: 1230, ease: cubicOut },
         { t: 2.4, v: 1338, ease: cubicInOut },
         { t: 3.05, v: 1345 },
@@ -64,7 +64,7 @@ export const SCENE = {
       ])
       .track('camPanX', [
         { t: 0, v: -40 },
-        { t: 1.02, v: 15, ease: cubicOut },
+        { t: 1.06, v: 15, ease: cubicOut },
         { t: 1.64, v: 28, ease: cubicOut },
         { t: 2.4, v: 0, ease: cubicInOut },
         { t: 5, v: 0 },
@@ -88,11 +88,11 @@ export const SCENE = {
     // ---- Mira ----------------------------------------------------------
     tl.track('miraX', [
       { t: 0, v: 120 },
-      { t: 0.35, v: 246, ease: quadIn },        // accelerate (velocity-matched)
-      { t: 0.85, v: 606, ease: linear },        // cruise
-      { t: 1.15, v: 714, ease: quadOut },       // decelerate into the load
-      { t: 1.3, v: 790, ease: sineInOut },      // weight shift into takeoff
-      { t: 1.46, v: 1000, ease: linear },       // flight (constant horizontal)
+      { t: 0.34, v: 238, ease: quadIn },        // accelerate (velocity-matched)
+      { t: 0.86, v: 598, ease: linear },        // cruise
+      { t: 1.06, v: 667, ease: quadOut },       // decelerate — feet plant at the takeoff spot
+      { t: 1.3, v: 667 },                       // loaded: NO foot movement before push-off
+      { t: 1.46, v: 941, ease: linear },        // flight (constant horizontal)
       { t: 1.62, v: 1215, ease: linear },
       { t: 1.76, v: 1252, ease: cubicOut },     // stumble step 1
       { t: 1.97, v: 1288, ease: cubicOut },     // stumble step 2
@@ -117,12 +117,12 @@ export const SCENE = {
       ])
       .track('miraSquash', [
         { t: 0, v: 1 },
-        { t: 0.95, v: 1 },                      // rest until the load-up
-        { t: 1.14, v: 0.8, ease: cubicOut },    // anticipation compress
-        { t: 1.28, v: 1.08, ease: cubicOut },   // push-off stretch
+        { t: 0.88, v: 1 },                      // rest until the load-up
+        { t: 1.1, v: 0.76, ease: cubicOut },    // anticipation compress (deep)
+        { t: 1.28, v: 1.1, ease: cubicOut },    // push-off stretch
         { t: 1.34, v: 1 },
         { t: 1.62, v: 1 },
-        { t: 1.68, v: 0.82, ease: cubicOut },   // impact absorb
+        { t: 1.68, v: 0.78, ease: cubicOut },   // impact absorb (deep)
         { t: 1.8, v: 1.04, ease: cubicOut },    // overshoot rebound
         { t: 1.9, v: 1, ease: cubicInOut },
         { t: 1.98, v: 0.95, ease: cubicOut },   // stumble step dips
@@ -140,17 +140,12 @@ export const SCENE = {
         { t: 3.05, v: 0, ease: cubicInOut },    // damped settle
         { t: 5, v: 0 },
       ])
-      .track('fade', [
-        { t: 0, v: 1 },
-        { t: 0.28, v: 0, ease: cubicOut },
-        { t: 4.55, v: 0 },
-        { t: 5, v: 1, ease: cubicIn },
-      ]);
+      ;
 
     // blended pose states — nothing ever snaps between poses
     this.poseKeys = [
       { t: 0, name: 'stride' },
-      { t: 1.02, name: 'crouchLoad', blend: 0.16, ease: cubicOut },
+      { t: 1.06, name: 'crouchLoad', blend: 0.16, ease: cubicOut },
       { t: 1.3, name: 'jumpUp', blend: 0.1, ease: cubicOut },
       { t: 1.62, name: 'landDeep', blend: 0.1, ease: cubicOut },
       { t: 1.76, name: 'scramble', blend: 0.13 },
@@ -167,11 +162,13 @@ export const SCENE = {
     ]);
 
     // distance-phased sprint (feet plant — no sliding)
-    tl.action({ name: 'phaseWalk', from: 0, to: 1.16, gait: 'run', stride: STRIDE.run });
+    tl.action({ name: 'phaseWalk', from: 0, to: 1.06, gait: 'run', stride: STRIDE.run });
+    // stumble steps plant their feet too (arms stay free for the windmill)
+    tl.action({ name: 'phaseWalk', from: 1.62, to: 2.42, gait: 'walk', stride: STRIDE.walk, legsOnly: true });
 
     // ---- FX: footfall dust at each real contact point -------------------
     const xAt = (t) => tl.sample('miraX', t);
-    const contacts = stepTimes(xAt, STRIDE.run, 0.14, 1.14);
+    const contacts = stepTimes(xAt, STRIDE.run, 0.14, 1.04);
     this.fx = [
       { type: 'ambientMotes', layer: 'fx-fg', params: { count: 14 }, from: 0, to: 5 },
       { type: 'speedBurst', layer: 'fx-mid', params: { count: 8, seed: 2 }, from: 0.15, to: 1.0 },
@@ -180,7 +177,8 @@ export const SCENE = {
         params: { cx: Math.round(xAt(ct) + (i % 2 ? 16 : -16)), cy: 874, count: 4, seed: 3 + i * 4 },
         from: ct, to: ct + 0.32,
       })),
-      { type: 'motionArc', layer: 'fx-mid', params: { from: [790, 866], apex: [1005, 606], to: [1215, 866] }, from: 1.3, to: 1.95 },
+      { type: 'dustPuff', layer: 'fx-mid', params: { cx: 667, cy: 876, count: 7, seed: 71 }, from: 1.3, to: 1.55 },   // push-off burst
+      { type: 'motionArc', layer: 'fx-mid', params: { from: [680, 866], apex: [941, 606], to: [1215, 866] }, from: 1.3, to: 1.95 },
       { type: 'dustPuff', layer: 'fx-mid', params: { cx: 1215, cy: 868, count: 9, seed: 21 }, from: 1.62, to: 2.2 },
       { type: 'impactStar', layer: 'fx-mid', params: { cx: 1248, cy: 828, scale: 0.95, seed: 6 }, from: 1.63, to: 2.12 },
       { type: 'dustPuff', layer: 'fx-mid', params: { cx: 1252, cy: 874, count: 4, seed: 31 }, from: 1.77, to: 2.1 },

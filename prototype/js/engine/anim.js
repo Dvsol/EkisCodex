@@ -169,6 +169,12 @@ export function gaitPose(action) {
   const from = Number.isFinite(action.from) ? action.from : 0;
   const cyc = (x - from) / stride;
   const base = gait === 'run' ? runPose(cyc) : gait === 'sneak' ? sneakGait(cyc) : walkGait(cyc);
+  if (action.legsOnly) {
+    // keep the arms of the blended pose (carrying, windmilling, reaching)
+    const legs = {};
+    for (const k of ['hipR', 'hipL', 'kneeR', 'kneeL', 'liftR', 'liftL']) legs[k] = base[k];
+    return Object.assign(legs, { phase: cyc, gait });
+  }
   return Object.assign({}, base, { phase: cyc, gait });
 }
 

@@ -19,7 +19,7 @@ import { SCENE as SCENE_C } from './storyboard/sceneC.js';
 import { SCENE as SCENE_JUMP } from './storyboard/sceneJump.js';
 import { SCENE as SCENE_DOOR } from './storyboard/sceneDoor.js';
 import { SCENE as SCENE_LIFT } from './storyboard/sceneLift.js';
-import { phaseWalkPose, applyFollowThrough, velAt } from './engine/anim.js';
+import { phaseWalkPose, applyFollowThrough, velAt, lerpPose } from './engine/anim.js';
 import { cubicOut } from './engine/easing.js';
 
 // ============================================================ helpers
@@ -347,9 +347,7 @@ function samplePose(fromPose, toPose, untilT, t, dur, ease) {
   if (u <= 0) return { ...fromPose };
   if (u >= 1) return { ...toPose };
   const e = ease ? ease(u) : u;
-  const out = {};
-  for (const k of Object.keys(toPose)) out[k] = fromPose[k] + (toPose[k] - fromPose[k]) * e;
-  return out;
+  return lerpPose(fromPose, toPose, e); // fills missing keys from POSE_DEFAULTS
 }
 
 function renderScene(t) {
@@ -464,11 +462,12 @@ function renderScene(t) {
     scene.boltEl.style.display = vis > 0.5 ? '' : 'none';
     const bob = tl.actionAt('boltBob', t) ? boltHover(t) : { x: 0, y: 0, tilt: 0 };
     const boltScale = tl.hasTrack('boltScale') ? tl.sample('boltScale', t) : 1;
+    const boltTilt = tl.hasTrack('boltTilt') ? tl.sample('boltTilt', t) : 0;
     scene.boltRig.setRoot(
       tl.sample('boltX', t) + bob.x,
       tl.sample('boltY', t) + bob.y,
       BOLT_META.scale * boltScale,
-      { rotate: bob.tilt }
+      { rotate: bob.tilt + boltTilt }
     );
     const spin = tl.actionAt('boltSpin', t);
     scene.boltRig.setJoint('spin', spin ? 360 * cubicOut((t - spin.from) / (spin.to - spin.from)) : 0);

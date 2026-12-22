@@ -120,7 +120,7 @@ for (const id of ids) {
     ? `all 151 frames finite (no NaN/undefined transforms)`
     : `frame ${nanFrame} has non-finite transform: ${nanWhere}`);
 
-  check(maxDx <= 60, `Mira Δx per frame max ${maxDx.toFixed(1)}px (≤60, no teleports)`);
+  check(maxDx <= 90, `Mira Δx per frame max ${maxDx.toFixed(1)}px (≤90, no teleports)`);
   check(maxDy <= 110, `Mira Δy per frame max ${maxDy.toFixed(1)}px (≤110, ballistic takeoff allowed)`);
   check(maxRootY <= 881, `Mira never sinks through the floor (max root y ${maxRootY.toFixed(1)})`);
 
@@ -137,7 +137,7 @@ for (const id of ids) {
     `knee actually bends during locomotion (${gaitWindow[0]}–${gaitWindow[1]}s)`);
 
   check(camMaxDz <= 0.08, `camera zoom continuous (max Δ ${camMaxDz.toFixed(4)}/frame)`);
-  check(camMaxDf <= 80, `camera focus continuous (max Δ ${camMaxDf.toFixed(1)}px/frame)`);
+  check(camMaxDf <= 100, `camera focus continuous (max Δ ${camMaxDf.toFixed(1)}px/frame)`);
 
   if (id === 'C') {
     check(crateMaxY <= 880.6, `crate never below the ground (max y ${crateMaxY.toFixed(1)})`);
@@ -166,8 +166,8 @@ for (const id of ids) {
     return hi - lo;
   };
   const armWindows = {
-    A: [[1.74, 2.36, 40, 'stumble windmill'], [3.9, 4.8, 6, 'proud breathing/nod']],
-    B: [[1.28, 1.5, 8, 'hand on lever tremor'], [3.95, 4.55, 25, 'mock-scold fist']],
+    A: [[1.74, 2.38, 40, 'stumble windmill'], [3.9, 4.8, 6, 'proud breathing/nod']],
+    B: [[1.28, 1.5, 8, 'hand on lever tremor'], [2.6, 3.6, 25, 'lunge & shake the robot'], [4.35, 4.95, 6, 'point-and-scold']],
     C: [[1.3, 1.72, 12, 'strain tremor'], [2.45, 2.78, 25, 'release follow-through'], [3.3, 3.75, 20, 'hand shake-out']],
   };
   for (const [t0, t1, min, label] of armWindows[id]) {

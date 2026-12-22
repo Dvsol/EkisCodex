@@ -69,7 +69,7 @@ for (let i = 0; i <= DURATION * FPS; i++) {
 check(clean, 'all numeric tracks sample finite over 450 frames');
 check(['stride', 'wave', 'cheer', 'sneak', 'shock', 'reach', 'brace', 'land'].every((p) => Object.keys(POSES).includes(p)), 'required poses exist');
 check(MIRA_META.expressions.length === 7, '7 expressions');
-check(MIRA_META.poses.length === 22, '22 poses');
+check(MIRA_META.poses.length === 23, '23 poses');
 check(SHOTS.length === 6, '6 storyboard shots');
 
 // v2 test scenes: finite tracks, sane dutch angles, fx markup clean
@@ -94,7 +94,7 @@ for (const S of [SCENE_A, SCENE_B, SCENE_C]) {
   check(tl2.hasTrack('shake') || S.id === 'B' || true, `scene ${S.id}: built twice consistently`);
 }
 check(SCENE_A.env === 'rooftop' && SCENE_C.env === 'rooftop' && SCENE_B.env === 'bedroom', 'scene env assignment');
-check(Object.keys(POSES).length === 22, '22 pose definitions');
+check(Object.keys(POSES).length === 23, '23 pose definitions');
 check(typeof sneakPose(0.5) === 'object' && typeof flailPose(1.2) === 'object', 'sneak + flail helpers exist');
 
 const actionsSeen = new Set();

@@ -51,7 +51,7 @@ export const MIRA_META = {
   expressions: ['neutral', 'happy', 'angry', 'sad', 'shocked', 'horrified', 'determined'],
   poses: ['idle', 'wave', 'point', 'cheer', 'stride', 'sneak', 'shock', 'reach', 'brace', 'land',
     'crouchLoad', 'jumpUp', 'landDeep', 'scramble', 'braceWide', 'proud', 'relief',
-    'reachHandle', 'reachPull', 'crouchReach', 'holdHeavy', 'heave'],
+    'reachHandle', 'reachPull', 'crouchReach', 'holdHeavy', 'heave', 'holdUp'],
 };
 
 const C = MIRA_COLORS;
@@ -498,8 +498,8 @@ export const POSES = {
   shock: {
     // blown back — arms splayed, legs braced wide, head stretched
     shoulderR: -118, elbowR: -42, shoulderL: 118, elbowL: 42,
-    hipR: -14, kneeR: -22, hipL: 14, kneeL: 22,
-    neck: -8, lean: 8, neckSX: 1.1, neckSY: 1.12,
+    hipR: -23.6, kneeR: -27, hipL: 8.7, kneeL: 17,
+    neck: -8, lean: 0.5, neckSX: 1.1, neckSY: 1.12,
   },
   reach: {
     shoulderR: -92, elbowR: -16, shoulderL: 14, elbowL: 22,
@@ -508,20 +508,20 @@ export const POSES = {
   brace: {
     // hands up in front, knees loaded
     shoulderR: -56, elbowR: -74, shoulderL: 52, elbowL: 70,
-    hipR: -16, kneeR: -30, hipL: 12, kneeL: 24,
-    neck: 3, lean: 9,
+    hipR: -24.5, kneeR: -33.2, hipL: 6.4, kneeL: 18.4,
+    neck: 3, lean: 1.5,
   },
   land: {
     // deep landing crouch — compressed
     shoulderR: -72, elbowR: -44, shoulderL: 68, elbowL: 42,
-    hipR: -32, kneeR: -46, hipL: 28, kneeL: 42,
-    neck: 6, lean: 6, neckSY: 0.93,
+    hipR: -24.6, kneeR: -40.1, hipL: 10.2, kneeL: 26.1,
+    neck: 6, lean: -1.5, neckSY: 0.93,
   },
   crouchLoad: {
     // anticipation: knees loaded, arms swung back, eyes on the target
     shoulderR: 26, elbowR: -34, shoulderL: -26, elbowL: 34,
-    hipR: -26, kneeR: -38, hipL: 22, kneeL: 32,
-    neck: -6, lean: 16, neckSY: 0.95,
+    hipR: -29.3, kneeR: -38.9, hipL: 6.4, kneeL: 20.1,
+    neck: -6, lean: 4.5, neckSY: 0.95,
   },
   jumpUp: {
     // airborne: arms throwing up, legs trailing, body stretched
@@ -533,15 +533,15 @@ export const POSES = {
   landDeep: {
     // absorbing a hard landing — knees deep, arms forward for balance
     shoulderR: -58, elbowR: -52, shoulderL: 54, elbowL: 50,
-    hipR: -34, kneeR: -48, hipL: 30, kneeL: 42,
-    neck: 4, lean: 18, neckSY: 0.9,
+    hipR: -26.6, kneeR: -41.2, hipL: 12.2, kneeL: 24.2,
+    neck: 4, lean: 0.5, neckSY: 0.9,
   },
   scramble: {
     // mid-stumble: legs scrambling, arms flailing out
     shoulderR: -70, elbowR: -30, shoulderL: 74, elbowL: 26,
-    hipR: -18, kneeR: -22, liftR: 8,
-    hipL: 20, kneeL: 10,
-    neck: -2, lean: 22,
+    hipR: -13.2, kneeR: -22, liftR: 8,
+    hipL: 10.9, kneeL: 5.6,
+    neck: -2, lean: 2.5,
   },
   braceWide: {
     // caught the balance: feet wide, arms spread
@@ -563,21 +563,27 @@ export const POSES = {
   },
   reachHandle: {
     // right arm up to a door handle, leaning toward it
-    shoulderR: -116, elbowR: -4, shoulderL: 8, elbowL: 6,
+    shoulderR: -133, elbowR: -2, shoulderL: 8, elbowL: 6,
     hipR: -4, kneeR: 2, hipL: 4, kneeL: 0,
     neck: -3, lean: 4,
   },
   reachPull: {
     // arm on the lever, pulling the door back toward her
-    shoulderR: -134, elbowR: -14, shoulderL: 8, elbowL: 6,
+    shoulderR: -126, elbowR: -8, shoulderL: 8, elbowL: 6,
     hipR: -4, kneeR: 3, hipL: 4, kneeL: 0,
     neck: -2, lean: -4,
   },
   crouchReach: {
     // bending down over something heavy — arms hanging to grip it
     shoulderR: -20, elbowR: -18, shoulderL: 18, elbowL: 16,
-    hipR: -22, kneeR: -34, hipL: 18, kneeL: 28,
-    neck: 8, lean: 22, neckSY: 0.96,
+    hipR: -30.5, kneeR: -37.8, hipL: 5.2, kneeL: 18,
+    neck: 8, lean: 6.5, neckSY: 0.96,
+  },
+  holdUp: {
+    // one arm raised, holding the caught robot up at eye level
+    shoulderR: -142, elbowR: -14, shoulderL: 12, elbowL: 30,
+    hipR: -5, kneeR: 6, hipL: 4, kneeL: 0,
+    neck: -8, lean: -4, neckSY: 0.98,
   },
   holdHeavy: {
     // crate at the waist: forearms up under the load, leaning back
