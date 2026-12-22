@@ -13,6 +13,8 @@ import { SCENE as SCENE_C } from '../js/storyboard/sceneC.js';
 import { SCENE as SCENE_JUMP } from '../js/storyboard/sceneJump.js';
 import { SCENE as SCENE_DOOR } from '../js/storyboard/sceneDoor.js';
 import { SCENE as SCENE_LIFT } from '../js/storyboard/sceneLift.js';
+import { SCENE as SCENE_BOW, POSE_KEYS as BOW_POSE_KEYS } from '../js/storyboard/sceneBow.js';
+import { EMBER_POSES, EMBER_META } from '../js/characters/ember.js';
 import {
   POSE_DEFAULTS, lerpPose, blendPoseAt, velAt, applyFollowThrough,
   tremor, osc, runPose, walkGait, sneakGait, phaseWalkPose, STRIDE,
@@ -359,6 +361,97 @@ console.log('--- animation scenes (jump / door / lift)');
   check(yApex < 700, `jump clears the vent (apex y=${yApex.toFixed(0)})`);
   check(near(jump.tl.sample('miraY', 1.3), 880, 1), 'jump starts on the ground');
   check(near(jump.tl.sample('miraY', 1.62), 880, 1), 'jump lands on the ground');
+}
+
+// ---------------------------------------------------------------- SCENE E (Ember story, 45 s)
+{
+  const { tl } = SCENE_BOW.build();
+  let ok = true, why = '';
+  for (let i = 0; i <= 45 * FPS; i++) {
+    const t = i / FPS;
+    const cam = sampleCamera(tl, t);
+    if (![cam.zoom, cam.focusX, cam.focusY, cam.panX, cam.panY, cam.rot].every(Number.isFinite)) { ok = false; why = `non-finite camera @${t}`; break; }
+    if (Math.abs(cam.rot) > 6) { ok = false; why = `dutch ${cam.rot.toFixed(1)}° @${t}`; break; }
+    for (const tr of ['miraX', 'miraY', 'boxX', 'boxY', 'boxRot', 'boltX', 'boltY']) {
+      if (!Number.isFinite(tl.sample(tr, t))) { ok = false; why = `non-finite ${tr} @${t}`; break; }
+    }
+    if (!ok) break;
+    const by = tl.sample('boxY', t);
+    if (by > 851) { ok = false; why = `box below floor (${by.toFixed(1)}) @${t}`; break; }
+    const ey = tl.sample('miraY', t);
+    if (ey < 860) { ok = false; why = `Ember floats (y=${ey.toFixed(1)}) @${t}`; break; }
+  }
+  check(ok, `scene E: tracks finite + grounded (boxY ≤851, miraY ≥860) ${why}`);
+  check(SCENE_BOW.character === 'ember' && SCENE_BOW.duration === 45, 'scene E: character=ember, 45 s');
+  check(SCENE_BOW.SHOTS.length >= 5 && SCENE_BOW.SHOTS.at(-1).to === 45, 'scene E: shots cover 45 s');
+  check((SCENE_BOW.extraLayers['fx-mid'] || '').includes('data-box'), 'scene E: gift box extra layer');
+  check(BOW_POSE_KEYS.every((k) => EMBER_POSES[k.name]), 'scene E: every poseKeys name exists in EMBER_POSES');
+  check(EMBER_META.expressions.length >= 6 && EMBER_META.poses.length === 12, 'scene E: Ember 6+ exprs / 12 poses');
+  const fxOk = SCENE_BOW.fx.every((f) => {
+    const m = fxMarkup(f, 0);
+    return !m.includes('NaN') && !m.includes('undefined');
+  });
+  check(fxOk, `scene E: fx markup clean (${SCENE_BOW.fx.length} effects)`);
+
+  // states resolve
+  const e0 = tl.stateAt('miraExpr', 0), eB = tl.stateAt('miraExpr', 16), eF = tl.stateAt('miraExpr', 41);
+  check(e0 === 'neutral' && eB === 'anger' && eF === 'joy', `scene E: miraExpr states (${e0}/${eB}/${eF})`);
+  check(tl.stateAt('boltExpr', 31.5) === 'happy', 'scene E: boltExpr apology state');
+
+  // pose keys: Ember feet stay planted through every beat (FK vs emberfig leg math)
+  const HIP_Y = -126, HIP_X = 13, THIGH = 64, SHIN = 62;
+  const bottom = (p) => {
+    const lean = p.lean || 0; const o = {};
+    for (const side of ['R', 'L']) {
+      const hx = side === 'R' ? HIP_X : -HIP_X, hip = p['hip' + side], knee = p['knee' + side];
+      const kx = hx - Math.sin(-hip * Math.PI / 180) * THIGH, ky = HIP_Y + Math.cos(-hip * Math.PI / 180) * THIGH;
+      const tot = -(hip + knee), fx = kx - Math.sin(tot * Math.PI / 180) * SHIN, fy = ky + Math.cos(tot * Math.PI / 180) * SHIN;
+      let hi = -1e9;
+      for (const [px, py] of [[fx - 8, fy + 1], [fx + 13, fy + 1]]) {
+        const a = lean * Math.PI / 180;
+        hi = Math.max(hi, px * Math.sin(a) + py * Math.cos(a));
+      }
+      o[side] = hi;
+    }
+    return o;
+  };
+  let feetOk = true;
+  const bad = [];
+  for (const name of new Set(BOW_POSE_KEYS.map((k) => k.name))) {
+    const b = bottom(EMBER_POSES[name]);
+    if (Math.abs(b.L) > 5 || Math.abs(b.R) > 5) { feetOk = false; bad.push(`${name} L${b.L.toFixed(1)} R${b.R.toFixed(1)}`); }
+  }
+  check(feetOk, `scene E: all story poses planted ±5px ${bad.join(', ')}`);
+
+  // hook: door closed before the burst, open after; box follows its tracks
+  // minimal element stubs (engine.test runs without jsdom)
+  const mkEl = (attrs = {}) => {
+    const store = { ...attrs };
+    return {
+      setAttribute: (k, v) => { store[k] = String(v); },
+      getAttribute: (k) => (k in store ? store[k] : null),
+      hasAttribute: (k) => k in store,
+      removeAttribute: (k) => { delete store[k]; },
+      _store: store,
+    };
+  };
+  const doorEl = mkEl();
+  const plankEl = mkEl({ transform: 'rotate(-8 1600 640)' });
+  const handleEl = mkEl();
+  const boxEl = mkEl();
+  const stubs = { '[data-door-leaf]': doorEl, '[data-plank]': plankEl, '[data-handle]': handleEl, '[data-box]': boxEl };
+  const stageSvg = { querySelector: (sel) => stubs[sel] || null };
+  SCENE_BOW.hook(5, { stage: stageSvg, tl });
+  const closed = !doorEl.hasAttribute('transform');
+  SCENE_BOW.hook(20, { stage: stageSvg, tl });
+  const openAttr = doorEl.getAttribute('transform') || '';
+  const open = openAttr.includes('rotate(-');
+  SCENE_BOW.hook(24, { stage: stageSvg, tl });
+  const boxT = boxEl.getAttribute('transform') || '';
+  const boxOk = boxT.includes('translate(1258') && boxT.includes('rotate(160');
+  check(closed && open && boxOk,
+    `scene E: hook door closed->open, box catch transform (${boxT.slice(0, 40)})`);
+
 }
 
 console.log(failures === 0 ? '\nALL TESTS PASSED' : `\n${failures} FAILURES`);

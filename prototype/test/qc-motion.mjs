@@ -31,9 +31,9 @@ const ekis = dom.window.__ekis;
 if (!ekis) throw new Error('app boot failed: window.__ekis missing');
 
 const scenes = process.argv.slice(2).filter((a) => !Number.isNaN(Number(a)));
-const ids = scenes.length ? scenes : ['A', 'B', 'C'];
+const ids = scenes.length ? scenes : ['A', 'B', 'C', 'E'];
 const FPS = 30;
-const DUR = 5;
+const DURS = { A: 5, B: 5, C: 5, E: 45 };
 
 let failures = 0;
 const check = (cond, msg) => {
@@ -52,6 +52,7 @@ const rot = (str) => {
 for (const id of ids) {
   console.log(`\n— motion QC: scene ${id} —`);
   ekis.setScene(id);
+  const DUR = DURS[id] ?? 5;
 
   let prevX = null, prevY = null;
   let maxDx = 0, maxDy = 0, minRootY = Infinity, maxRootY = -Infinity;
@@ -72,7 +73,7 @@ for (const id of ids) {
     }
 
     // Mira root position
-    const mira = stage.querySelector('.mira');
+    const mira = stage.querySelector('.mira, .ember');
     if (mira) {
       const tr = mira.getAttribute('transform') || '';
       const [x, y] = nums(tr);
@@ -117,7 +118,7 @@ for (const id of ids) {
   }
 
   check(nanFrame < 0, nanFrame < 0
-    ? `all 151 frames finite (no NaN/undefined transforms)`
+    ? `all ${DUR * FPS + 1} frames finite (no NaN/undefined transforms)`
     : `frame ${nanFrame} has non-finite transform: ${nanWhere}`);
 
   check(maxDx <= 90, `Mira Δx per frame max ${maxDx.toFixed(1)}px (≤90, no teleports)`);
@@ -130,7 +131,8 @@ for (const id of ids) {
     if (win.length < 3) return false;
     return Math.max(...win) - Math.min(...win) > 3; // joint actually travels
   };
-  const gaitWindow = id === 'A' ? [0.2, 1.0] : id === 'B' ? [0.2, 1.1] : [0.2, 1.0];
+  const gaitWindow = id === 'A' ? [0.2, 1.0] : id === 'B' ? [0.2, 1.1]
+    : id === 'E' ? [7.2, 8.6] : [0.2, 1.0];
   check(moving(hipSamples, gaitWindow[0], gaitWindow[1]),
     `hip actually swings during locomotion (${gaitWindow[0]}–${gaitWindow[1]}s)`);
   check(moving(kneeSamples, gaitWindow[0], gaitWindow[1]),
@@ -142,6 +144,39 @@ for (const id of ids) {
   if (id === 'C') {
     check(crateMaxY <= 880.6, `crate never below the ground (max y ${crateMaxY.toFixed(1)})`);
     check(crateSettled, `crate is still after 3.5s (settled, no jitter)`);
+  }
+
+  // ---- scene E: the gift box + closet door --------------------------
+  if (id === 'E') {
+    let boxMaxY = -Infinity, boxSettled = true, prevBoxY = null;
+    let doorClosedBefore14 = true, doorOpenAfter = true, boxRotEnd = null;
+    for (let f = 0; f <= DUR * FPS; f++) {
+      const t = f / FPS;
+      ekis.seek(t);
+      const st = document.querySelector('#scene-stage svg.stage');
+      const box = st.querySelector('[data-box]');
+      if (box) {
+        const m = /translate\([\d.-]+ ([\d.-]+)\)/.exec(box.getAttribute('transform') || '');
+        const r = /rotate\(([\d.-]+)\)/.exec(box.getAttribute('transform') || '');
+        if (m) {
+          const by = Number(m[1]);
+          boxMaxY = Math.max(boxMaxY, by);
+          if (t >= 39.5 && prevBoxY !== null && Math.abs(by - prevBoxY) > 0.6) boxSettled = false;
+          if (t >= 39.5) prevBoxY = by;
+        }
+        if (r && t >= 44) boxRotEnd = Number(r[1]);
+      }
+      const door = st.querySelector('[data-door-leaf]');
+      if (door) {
+        const has = door.hasAttribute('transform');
+        if (t < 13.95 && has) doorClosedBefore14 = false;
+        if (t > 16 && !has) doorOpenAfter = false;
+      }
+    }
+    check(boxMaxY <= 851, `gift box never below the floor (max y ${boxMaxY.toFixed(1)})`);
+    check(boxSettled, `gift box is still after 39.5s (settled on the nightstand)`);
+    check(Math.abs((boxRotEnd ?? 0) - 360) < 1, `gift box ends upright (rot ${boxRotEnd}°)`);
+    check(doorClosedBefore14 && doorOpenAfter, 'closet door: closed until the burst, open after');
   }
 
   // ---- expression beats: the face must actually perform -----------------
@@ -169,6 +204,10 @@ for (const id of ids) {
     A: [[1.74, 2.38, 40, 'stumble windmill'], [3.9, 4.8, 6, 'proud breathing/nod']],
     B: [[1.28, 1.5, 8, 'hand on lever tremor'], [2.6, 3.6, 25, 'lunge & shake the robot'], [4.35, 4.95, 6, 'point-and-scold']],
     C: [[1.3, 1.72, 12, 'strain tremor'], [2.45, 2.78, 25, 'release follow-through'], [3.3, 3.75, 20, 'hand shake-out']],
+    // blends run BEFORE the key time (samplePose leads the beat) — window accordingly
+    E: [[2.2, 2.7, 30, 'reach for the gift'], [13.9, 14.15, 18, 'startle recoil'],
+        [23.4, 23.65, 60, 'dive for the box'], [26.1, 26.55, 30, 'point-and-scold'],
+        [40.5, 41.05, 50, 'wave at Bolt']],
   };
   for (const [t0, t1, min, label] of armWindows[id]) {
     const range = shoulderRange(t0, t1);

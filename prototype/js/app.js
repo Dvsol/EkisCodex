@@ -7,6 +7,8 @@ import {
   walkPose, sneakPose, idleBreath, flailPose,
 } from './characters/mira.js';
 import { buildBolt, BOLT_META, BOLT_COLORS, boltHover } from './characters/bolt.js';
+import { buildEmber, buildEmberHead, EMBER_META, EMBER_POSES } from './characters/ember.js';
+import { SCENE as SCENE_BOW } from './storyboard/sceneBow.js';
 import { mountRig } from './characters/rig.js';
 import { buildBedroom, ENV_DEFS, ENV_META } from './environments/bedroom.js';
 import { buildRooftop, ROOFTOP_DEFS } from './environments/rooftop.js';
@@ -61,8 +63,41 @@ const SCENES = {
   r2: { ...SCENE_B, id: 'r2', label: 'R2 · Closet Surprise' },
   r3: { ...SCENE_C, id: 'r3', label: 'R3 · Leap of Faith' },
   morning: MORNING,
+  E: SCENE_BOW,
 };
-const SCENE_ORDER = ['A', 'B', 'C', 'r1', 'r2', 'r3', 'morning'];
+const SCENE_ORDER = ['A', 'B', 'C', 'r1', 'r2', 'r3', 'morning', 'E'];
+
+// ---- CAST registry: reusable characters (Phase 2) ------------------------
+// A scene opts in with `character: 'ember'`; default is Mira (legacy scenes).
+const CAST = {
+  mira: {
+    cls: 'mira', label: 'Mira', build: buildMira, buildHead: buildMiraHead,
+    poses: POSES, meta: MIRA_META, idle: 'idle',
+    exprBox: '-58 -228 116 142', poseBox: '-85 -236 170 262',
+    palette: () => [
+      ['Hair', MIRA_COLORS.hair], ['Hair shade', MIRA_COLORS.hairDark],
+      ['Hair light', MIRA_COLORS.hairLight], ['Iris', MIRA_COLORS.iris],
+      ['Jacket', MIRA_COLORS.jacket], ['Shorts', MIRA_COLORS.shorts],
+      ['Sneakers', MIRA_COLORS.shoe], ['Skin', MIRA_COLORS.skin],
+      ['Star clip', MIRA_COLORS.clip], ['Rim light', MIRA_COLORS.rim],
+      ['Bolt body', BOLT_COLORS.body], ['Bolt screen', BOLT_COLORS.screen],
+      ['Bolt LED', BOLT_COLORS.eye], ['Outline', MIRA_COLORS.outline],
+    ],
+  },
+  ember: {
+    cls: 'ember', label: 'Ember', build: buildEmber, buildHead: buildEmberHead,
+    poses: EMBER_POSES, meta: EMBER_META, idle: 'stand',
+    exprBox: '-64 -230 128 148', poseBox: '-85 -236 170 262',
+    palette: () => EMBER_META.palette.map((p) => [p.key, p.hex]),
+    exprFor: (pose) =>
+      ['joy', 'proud', 'relief'].includes(pose) ? 'joy'
+        : ['shock', 'flail', 'landDeep'].includes(pose) ? 'surprise'
+          : ['crouch', 'reach', 'hold'].includes(pose) ? 'neutral'
+            : 'neutral',
+  },
+};
+let activeChar = 'mira';
+const active = () => CAST[activeChar];
 
 // ============================================================ tabs
 
@@ -80,6 +115,20 @@ function initTabs() {
 // ============================================================ character sheet
 
 function buildCharacterSheet() {
+  const cast = active();
+
+  // -- cast switcher (Mira / Ember) ------------------------------------
+  const sw = $('#cast-switch');
+  if (sw) {
+    sw.innerHTML = Object.entries(CAST).map(([id, c]) =>
+      `<button class="scene-btn ${id === activeChar ? 'active' : ''}" data-cast="${id}"><b>${c.label}</b> <span>${c.meta.role}</span></button>`
+    ).join('');
+    $$('#cast-switch .scene-btn').forEach((b) => b.addEventListener('click', () => {
+      activeChar = b.dataset.cast;
+      buildCharacterSheet();
+    }));
+  }
+
   // -- turnaround ------------------------------------------------------
   const views = [
     ['front', 'Front', 'neutral'],
@@ -88,64 +137,56 @@ function buildCharacterSheet() {
   ];
   $('#turnaround').innerHTML = views
     .map(([view, label, expr]) =>
-      cardHTML('turnaround', label, 'Mira',
-        GROUND_SHADOW + buildMira({ view, expression: expr }),
+      cardHTML('turnaround', label, cast.label,
+        GROUND_SHADOW + cast.build({ view, expression: expr }),
         '-80 -234 160 256')
     )
     .join('');
 
-  // -- expressions ----------------------------------------------------
-  $('#expressions').innerHTML = MIRA_META.expressions
+  // -- expressions -----------------------------------------------------
+  $('#expressions').innerHTML = cast.meta.expressions
     .map((expr) =>
-      cardHTML('expr', expr, 'Mira', buildMiraHead({ expression: expr }), '-58 -228 116 142')
+      cardHTML('expr', expr, cast.label, cast.buildHead({ expression: expr }), cast.exprBox)
     )
     .join('');
 
-  // -- poses ----------------------------------------------------------
-  $('#poses').innerHTML = MIRA_META.poses
+  // -- poses -----------------------------------------------------------
+  $('#poses').innerHTML = cast.meta.poses
     .map((pose) =>
-      cardHTML('pose', pose, 'Mira', GROUND_SHADOW + buildMira({ expression: 'neutral' }),
-        '-85 -236 170 262')
+      cardHTML('pose', pose, cast.label, GROUND_SHADOW + cast.build({ expression: 'neutral' }),
+        cast.poseBox)
     )
     .join('');
+  const exprFor = cast.exprFor || ((pose) =>
+    ['wave', 'cheer'].includes(pose) ? 'happy' : 'neutral');
   $$('#poses .card').forEach((el, i) => {
-    const rig = mountRig($('.mira', el));
-    const poseName = MIRA_META.poses[i];
-    rig.applyPose(POSES[poseName]);
-    rig.setExpression(['wave', 'cheer'].includes(poseName) ? 'happy' : 'neutral');
+    const rig = mountRig($('.' + cast.cls, el));
+    const poseName = cast.meta.poses[i];
+    rig.applyPose(cast.poses[poseName] || cast.poses[cast.idle]);
+    rig.setExpression(exprFor(poseName));
   });
 
   // standing idle on the turnaround cards
   $$('#turnaround .card').forEach((el) => {
-    const rig = mountRig($('.mira', el));
-    rig.applyPose(POSES.idle);
+    const rig = mountRig($('.' + cast.cls, el));
+    rig.applyPose(cast.poses[cast.idle]);
   });
 
-  // -- Bolt -----------------------------------------------------------
-  $('#bolt-sheet').innerHTML = BOLT_META.expressions
-    .map((expr) =>
-      cardHTML('boltcard expr', expr, 'Bolt', buildBolt({ expression: expr }), '-100 -112 200 198')
-    )
-    .join('');
-
-  // -- palette --------------------------------------------------------
-  const swatches = [
-    ['Hair', MIRA_COLORS.hair], ['Hair shade', MIRA_COLORS.hairDark],
-    ['Hair light', MIRA_COLORS.hairLight],
-    ['Iris', MIRA_COLORS.iris], ['Jacket', MIRA_COLORS.jacket],
-    ['Shorts', MIRA_COLORS.shorts], ['Sneakers', MIRA_COLORS.shoe],
-    ['Skin', MIRA_COLORS.skin], ['Star clip', MIRA_COLORS.clip],
-    ['Rim light', MIRA_COLORS.rim],
-    ['Bolt body', BOLT_COLORS.body], ['Bolt screen', BOLT_COLORS.screen],
-    ['Bolt LED', BOLT_COLORS.eye], ['Outline', MIRA_COLORS.outline],
-  ];
-  $('#palette').innerHTML = swatches
+  // -- palette ---------------------------------------------------------
+  $('#palette').innerHTML = cast.palette()
     .map(([name, hex]) => `
       <div class="swatch">
         <div class="chip" style="background:${hex}"></div>
         <div class="name">${name}</div>
         <div class="hex">${hex.toUpperCase()}</div>
       </div>`)
+    .join('');
+
+  // -- Bolt ------------------------------------------------------------
+  $('#bolt-sheet').innerHTML = BOLT_META.expressions
+    .map((expr) =>
+      cardHTML('boltcard expr', expr, 'Bolt', buildBolt({ expression: expr }), '-100 -112 200 198')
+    )
     .join('');
 }
 
@@ -233,7 +274,7 @@ const scene = {
   tl: null,
   stageSvg: null,
   layers: [],
-  miraRig: null,
+  leadRig: null,
   boltRig: null,
   boltEl: null,
   fadeRect: null,
@@ -257,7 +298,7 @@ function buildSceneStage(def) {
     let inner = env.markup[name] ?? '';
     if (name === 'chars') {
       inner = `
-        ${buildMira({ expression: 'neutral' })}
+        ${active().build({ expression: 'neutral' })}
         ${env.chars.bolt ? buildBolt({ expression: 'neutral' }) : ''}`;
     }
     // scene-specific FX mounted inside their layer
@@ -279,7 +320,7 @@ function buildSceneStage(def) {
 
   scene.stageSvg = $('svg.stage', host);
   scene.layers = $$('.layer', host).map((el) => ({ el, depth: parseFloat(el.dataset.depth) }));
-  scene.miraRig = mountRig($('.mira', host));
+  scene.leadRig = mountRig($('.' + active().cls, host));
   const bolt = $('.bolt', host);
   scene.boltRig = bolt ? mountRig(bolt) : null;
   scene.boltEl = bolt;
@@ -358,8 +399,9 @@ function renderScene(t) {
   const cam = sampleCamera(tl, t);
   applyCamera(scene.layers, cam);
 
-  // ---- Mira
-  if (scene.miraRig) {
+  // ---- lead character (CAST: Mira by default, Ember for E scenes)
+  if (scene.leadRig) {
+    const cast = active();
     const expr = tl.stateAt('miraExpr', t) || 'neutral';
 
     // pose source: blended pose keys (new animation scenes) or state (legacy)
@@ -369,16 +411,16 @@ function renderScene(t) {
       const keys = def.poseKeys;
       let idx = 0;
       while (idx + 1 < keys.length && t >= keys[idx + 1].t) idx++;
-      if (idx === 0) pose = { ...(POSES[keys[0].name] || POSES.idle) };
+      if (idx === 0) pose = { ...(cast.poses[keys[0].name] || cast.poses[cast.idle]) };
       else {
         const prev = keys[idx - 1];
         const step = keys[idx];
-        pose = samplePose(POSES[prev.name] || POSES.idle, POSES[step.name] || POSES.idle,
+        pose = samplePose(cast.poses[prev.name] || cast.poses[cast.idle], cast.poses[step.name] || cast.poses[cast.idle],
           step.t, t, step.blend ?? 0.18, step.ease);
       }
     } else {
-      poseName = tl.stateAt('miraPose', t) || 'idle';
-      pose = { ...(POSES[poseName] || POSES.idle) };
+      poseName = tl.stateAt('miraPose', t) || cast.idle;
+      pose = { ...(cast.poses[poseName] || cast.poses[cast.idle]) };
     }
 
     const walk = tl.actionAt('walk', t);
@@ -447,11 +489,11 @@ function renderScene(t) {
     }
 
     const miraScale = tl.hasTrack('miraScale') ? tl.sample('miraScale', t) : 1;
-    scene.miraRig.applyPose(pose);
-    scene.miraRig.setExpression(expr);
-    const canBlink = expr !== 'happy' && expr !== 'shocked' && expr !== 'horrified';
-    scene.miraRig.setBlink(canBlink && t % 2.9 < 0.14);
-    scene.miraRig.setRoot(tl.sample('miraX', t), tl.sample('miraY', t), MIRA_META.scale * miraScale, {
+    scene.leadRig.applyPose(pose);
+    scene.leadRig.setExpression(expr);
+    const canBlink = !['happy', 'joy', 'shocked', 'surprise', 'horrified'].includes(expr);
+    scene.leadRig.setBlink(canBlink && t % 2.9 < 0.14);
+    scene.leadRig.setRoot(tl.sample('miraX', t), tl.sample('miraY', t), cast.meta.scale * miraScale, {
       squashX: sqX, squashY: sqY,
     });
   }
@@ -501,7 +543,9 @@ function loadScene(id, { keepTime = false } = {}) {
   scene.def = def;
   scene.duration = def.duration;
   scene.tl = def.build().tl;
+  activeChar = def.character || 'mira';
   buildSceneStage(def);
+  buildCharacterSheet();
   buildShotUI();
 
   $('#scrubber').max = def.duration;
@@ -569,7 +613,7 @@ function initPlayer() {
     else if (e.code === 'ArrowLeft') { e.preventDefault(); setPlaying(false); frameStep(-1); }
     else if (e.code === 'ArrowRight') { e.preventDefault(); setPlaying(false); frameStep(1); }
     else if (e.key === 'r' || e.key === 'R') { scene.t = 0; renderScene(0); syncScrubber(); }
-    else if (e.key >= '1' && e.key <= '7') { setPlaying(false); loadScene(SCENE_ORDER[Number(e.key) - 1]); }
+    else if (e.key >= '1' && e.key <= '8') { setPlaying(false); loadScene(SCENE_ORDER[Number(e.key) - 1]); }
   });
 
   $('#btn-png').addEventListener('click', exportPNG);
