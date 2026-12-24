@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# generated review artifacts (frames, sheets, recordings)
+prototype/out/
+*.webm
+
+# design scratch (QC crops/peeks — deliverables stay tracked)
+prototype/design/png/crop-*
+prototype/design/png/look-*
+prototype/design/png/peek-*
+prototype/design/png/qc-[abc]-*
+prototype/design/png/qc-sceneE.png
+
+# editor / os
+.DS_Store
+*.swp
